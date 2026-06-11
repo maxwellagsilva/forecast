@@ -50,3 +50,74 @@
 
     </div>
 </div>
+
+<script>
+    function renderHistory(res) {
+        const box = document.getElementById('historyResult');
+        if (!box) return;
+        const html = (res && res.html) ? res.html : '<div class="alert alert-secondary">Nenhum registro encontrado para esta data.</div>';
+        box.innerHTML = html;
+        initComponents(); // <-- Inicializa os tooltips
+
+        const sum = document.getElementById('summaryHistory');
+        if (sum) {
+            if (res && res.rowCount > 0) {
+                sum.textContent = `Equipamentos: ${res.equipCount} • Registros: ${res.rowCount}`;
+            } else {
+                sum.textContent = '';
+            }
+        }
+        
+        initializeAccordionMemory();
+    }
+
+    async function refreshHistoryDatesChips() {
+        google.script.run
+            .withSuccessHandler(dates => {
+                const wrap = document.getElementById('historyDateChips');
+                if (!wrap) return;
+                wrap.innerHTML = '';
+                
+                const recentDates = dates.slice(-5).reverse();
+
+                recentDates.forEach(d => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn btn-sm btn-outline-secondary';
+                    btn.textContent = d;
+                    btn.onclick = () => {
+                        setDateInputFromDDMMYYYY('histDate', d);
+                        carregarHistorico();
+                    };
+                    wrap.appendChild(btn);
+                });
+            })
+            .getAvailableDates('snapshot');
+    }
+
+    function carregarHistorico() {
+        const input = document.getElementById('histDate');
+        if (!input || !input.value) {
+            showToast('Por favor, escolha uma data.', false);
+            return;
+        }
+        const d = ddmmyyyyFromInput(input.value);
+        if (!d) { 
+            showToast('Formato de data inválido.', false); 
+            return; 
+        }
+        historyDate = d;
+
+        showLoadingModal("Carregando Histórico...", `Buscando dados para ${d}.`);
+        google.script.run
+            .withSuccessHandler(res => {
+                hideLoadingModal();
+                renderHistory(res);
+            })
+            .withFailureHandler(err => {
+                hideLoadingModal();
+                showToast('Erro ao carregar histórico: ' + err.message, false);
+            })
+            .getViewFromDb({ mode: 'snapshot', date: d });
+    }
+</script>

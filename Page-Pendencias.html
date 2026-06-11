@@ -60,3 +60,182 @@
   }
 </style>
 
+
+<script>
+let currentSheetData = []; // Variável global para armazenar os dados
+
+/**
+ * Inicializa a página de Pendências
+ */
+function initPendencias() {
+    loadSheetList();
+}
+
+function loadSheetList() {
+    const sel = document.getElementById('pendenciasSheetSelect');
+    if (!sel) return;
+
+    // Feedback visual
+    sel.innerHTML = '<option value="" selected>Carregando abas...</option>';
+
+    google.script.run
+        .withSuccessHandler(sheets => {
+            sel.innerHTML = '<option value="">-- Selecione o Dia --</option>';
+            
+            if (!sheets || sheets.length === 0) {
+                 sel.innerHTML = '<option value="">Nenhuma aba encontrada</option>';
+                 return;
+            }
+
+            sheets.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s;
+                opt.text = s;
+                sel.add(opt);
+            });
+            
+            // Adiciona o listener aqui para garantir que o elemento existe
+            sel.onchange = function() {
+                if (this.value) loadPendenciasData(this.value);
+            };
+        })
+        .withFailureHandler(err => {
+            sel.innerHTML = '<option>Erro de Acesso</option>';
+            showToast('Erro ao listar abas: ' + err.message, false);
+            console.error(err);
+        })
+        .getPendenciasSheets();
+}
+
+function loadPendenciasData(sheetName) {
+    const container = document.getElementById('spreadsheet-container');
+    container.innerHTML = '<div class="text-center p-5"><div class="spinner-border text-primary"></div><p class="mt-2 text-muted">Carregando layout e dados...</p></div>';
+    
+    google.script.run
+        .withSuccessHandler(response => {
+            // response agora contém values, backgrounds, colors, etc.
+            renderSpreadsheet(response);
+        })
+        .withFailureHandler(err => {
+            container.innerHTML = `<div class="alert alert-danger m-3">Erro ao ler dados: ${err.message}</div>`;
+        })
+        .getPendenciasData(sheetName);
+}
+
+function renderSpreadsheet(sheetObj) {
+    const data = sheetObj.values;
+    currentSheetData = data; 
+    
+    const container = document.getElementById('spreadsheet-container');
+    
+    if (!data || data.length === 0) {
+        container.innerHTML = '<div class="p-5 text-center text-muted">A aba selecionada está vazia.</div>';
+        return;
+    }
+
+    // 1. Processar Mesclagens (Criar mapas de consulta rápida)
+    const mergeMap = {}; // Guarda onde começa uma mesclagem: key="r,c" => {rowspan, colspan}
+    const skipMap = {};  // Guarda células que devem ser ignoradas (estão cobertas): key="r,c" => true
+
+    if (sheetObj.merges) {
+        sheetObj.merges.forEach(m => {
+            // Marca o início
+            mergeMap[`${m.row},${m.col}`] = { rowspan: m.numRows, colspan: m.numCols };
+            
+            // Marca todas as células cobertas para serem puladas no loop de renderização
+            // (Exceto a célula superior esquerda, que é a que desenhamos)
+            for (let i = 0; i < m.numRows; i++) {
+                for (let j = 0; j < m.numCols; j++) {
+                    if (i === 0 && j === 0) continue; // Não pula a célula "mãe"
+                    skipMap[`${m.row + i},${m.col + j}`] = true;
+                }
+            }
+        });
+    }
+
+    // 2. Montar Colunas
+    let colGroupHtml = '<colgroup>';
+    if (sheetObj.widths) {
+        sheetObj.widths.forEach(w => {
+            colGroupHtml += `<col style="width: ${w}px;">`;
+        });
+    }
+    colGroupHtml += '</colgroup>';
+
+    // 3. Montar Tabela
+    let html = `<div class="sheet-wrapper"><table class="sheet-table">`;
+    html += colGroupHtml;
+    html += '<tbody>';
+    
+    data.forEach((row, r) => {
+        html += '<tr>';
+        row.forEach((cellVal, c) => {
+            // Se esta célula está coberta por uma mesclagem anterior, não desenhe nada
+            if (skipMap[`${r},${c}`]) return;
+
+            let val = cellVal === null ? '' : String(cellVal);
+            val = val.replace(/"/g, '&quot;');
+
+            // Estilos
+            const bg = (sheetObj.backgrounds && sheetObj.backgrounds[r] && sheetObj.backgrounds[r][c]) || '#ffffff';
+            const color = (sheetObj.fontColors && sheetObj.fontColors[r] && sheetObj.fontColors[r][c]) || '#000000';
+            const weight = (sheetObj.fontWeights && sheetObj.fontWeights[r] && sheetObj.fontWeights[r][c]) || 'normal';
+            
+            // Conversão de alinhamento do Sheets para CSS
+            let alignRaw = (sheetObj.alignments && sheetObj.alignments[r] && sheetObj.alignments[r][c]) || 'left';
+            if (alignRaw === 'general-left' || alignRaw === 'general') alignRaw = 'left'; 
+            
+            const style = `background-color: ${bg}; color: ${color}; font-weight: ${weight}; text-align: ${alignRaw};`;
+            
+            // Verifica se é o início de uma mesclagem
+            let spans = '';
+            const mergeInfo = mergeMap[`${r},${c}`];
+            if (mergeInfo) {
+                spans = `rowspan="${mergeInfo.rowspan}" colspan="${mergeInfo.colspan}"`;
+            }
+
+            html += `<td ${spans} style="${style}">
+                <input type="text" 
+                       value="${val}" 
+                       data-row="${r}" 
+                       data-col="${c}"
+                       onchange="updateSheetData(this)">
+            </td>`;
+        });
+        html += '</tr>';
+    });
+    
+    html += '</tbody></table></div>';
+    container.innerHTML = html;
+}
+
+// Atualiza a matriz em memória quando o usuário digita
+window.updateSheetData = function(input) {
+    const r = parseInt(input.getAttribute('data-row'));
+    const c = parseInt(input.getAttribute('data-col'));
+    if (currentSheetData[r]) {
+        currentSheetData[r][c] = input.value;
+    }
+};
+
+window.savePendenciasSheet = function() {
+    const sheetName = document.getElementById('pendenciasSheetSelect').value;
+    if (!sheetName) {
+        showToast('Selecione uma aba/dia para salvar.', false);
+        return;
+    }
+    
+    showLoadingModal('Salvando...', 'Enviando dados para a planilha externa.');
+    
+    google.script.run
+        .withSuccessHandler(() => {
+            hideLoadingModal();
+            showToast('✅ Dados salvos com sucesso na planilha externa!', true);
+        })
+        .withFailureHandler(err => {
+            hideLoadingModal();
+            showToast('Erro ao salvar: ' + err.message, false);
+        })
+        .savePendenciasData(sheetName, currentSheetData);
+};
+</script>

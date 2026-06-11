@@ -108,6 +108,219 @@
             <span class="material-symbols-outlined" style="vertical-align: text-bottom;">person_search</span>
             Selecione um cirurgião acima para visualizar seu perfil de utilização.
         </div>
-        
     </div>
 </div>
+
+<script>
+    let profileChartInstance = null;
+
+    /**
+     * Inicializa a página de Perfil de Cirurgiões
+     */
+    function initProfile() {
+        google.script.run
+            .withSuccessHandler(surgeonList => {
+                const select = document.getElementById('profileSurgeonSelect');
+                if (!select) return;
+                
+                select.innerHTML = '<option value="">-- Selecione um cirurgião --</option>';
+                
+                if (!surgeonList || surgeonList.length === 0) {
+                    select.innerHTML = '<option value="">Nenhum cirurgião encontrado no histórico</option>';
+                    return;
+                }
+                
+                surgeonList.forEach(surgeon => {
+                    const opt = document.createElement('option');
+                    opt.value = surgeon.name;
+                    opt.textContent = `${surgeon.name} (${surgeon.count} cirurgias)`;
+                    select.appendChild(opt);
+                });
+                
+                select.addEventListener('change', (e) => {
+                    const surgeonName = e.target.value;
+                    if (surgeonName) {
+                        loadSurgeonProfile(surgeonName);
+                    } else {
+                        hideProfileResults();
+                    }
+                });
+            })
+            .withFailureHandler(err => {
+                showToast(`Erro ao carregar cirurgiões: ${err.message}`, false);
+                const select = document.getElementById('profileSurgeonSelect');
+                if (select) select.innerHTML = '<option value="">Falha ao carregar</option>';
+            })
+            .getSurgeonsList();
+    }
+
+    /**
+     * Carrega o perfil de um cirurgião específico
+     */
+    function loadSurgeonProfile(surgeonName) {
+        showLoadingModal("Gerando Perfil...", `Analisando histórico de ${surgeonName}.`);
+        
+        google.script.run
+            .withSuccessHandler(data => {
+                hideLoadingModal();
+                renderSurgeonProfile(data, surgeonName);
+            })
+            .withFailureHandler(err => {
+                hideLoadingModal();
+                showToast(`Erro ao gerar perfil: ${err.message}`, false);
+                hideProfileResults();
+            })
+            .getSurgeonProfile(surgeonName);
+    }
+
+    /**
+     * Renderiza o perfil do cirurgião na tela
+     */
+    function renderSurgeonProfile(data, surgeonName) {
+        // Oculta placeholder
+        document.getElementById('profilePlaceholder').style.display = 'none';
+        
+        // Mostra card de resumo
+        const summaryCard = document.getElementById('profileSummaryCard');
+        summaryCard.style.display = 'flex';
+        
+        // Preenche resumo
+        const nameEl = document.getElementById('profileSurgeonName');
+        nameEl.textContent = surgeonName;
+        nameEl.title = surgeonName;
+        
+        document.getElementById('profileTotalSurgeries').textContent = data.summary.totalSurgeries;
+        document.getElementById('profileTotalEquipments').textContent = data.summary.uniqueEquipments;
+        
+        const topEquipEl = document.getElementById('profileTopEquipment');
+        topEquipEl.textContent = data.summary.topEquipment;
+        topEquipEl.title = data.summary.topEquipment;
+        
+        // Mostra área de resultados
+        document.getElementById('profileResult').style.display = 'block';
+        
+        // Renderiza gráfico (top 10)
+        renderProfileChart(data.ranking.slice(0, 10));
+        
+        // Renderiza tabela completa
+        renderProfileTable(data.ranking);
+    }
+
+    /**
+     * Renderiza o gráfico de barras com os top 10 equipamentos
+     */
+    function renderProfileChart(top10) {
+        const ctx = document.getElementById('profileChart');
+        if (!ctx) return;
+        
+        // Destrói gráfico anterior
+        if (profileChartInstance) {
+            profileChartInstance.destroy();
+        }
+        
+        const labels = top10.map(item => item.equipment);
+        const counts = top10.map(item => item.count);
+        
+        profileChartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Número de Utilizações',
+                    data: counts,
+                    backgroundColor: 'rgba(54, 162, 235, 0.6)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                indexAxis: 'y', // Barras horizontais
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return `${context.parsed.x} utilizações`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        ticks: { precision: 0 }
+                    }
+                }
+            }
+        });
+    }
+
+    /**
+     * Renderiza a tabela de ranking completo
+     */
+    function renderProfileTable(ranking) {
+        const tbody = document.getElementById('profileTableBody');
+        if (!tbody) return;
+        
+        tbody.innerHTML = '';
+        
+        if (!ranking || ranking.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Nenhum dado disponível</td></tr>';
+            return;
+        }
+        
+        ranking.forEach((item, index) => {
+            const row = document.createElement('tr');
+            
+            // Posição
+            const posCell = document.createElement('td');
+            posCell.className = 'text-center fw-bold';
+            posCell.textContent = index + 1;
+            if (index === 0) posCell.innerHTML = '🥇';
+            else if (index === 1) posCell.innerHTML = '🥈';
+            else if (index === 2) posCell.innerHTML = '🥉';
+            row.appendChild(posCell);
+            
+            // Equipamento
+            const eqCell = document.createElement('td');
+            eqCell.textContent = item.equipment;
+            row.appendChild(eqCell);
+            
+            // Utilizações
+            const countCell = document.createElement('td');
+            countCell.className = 'text-center';
+            countCell.innerHTML = `<span class="badge bg-primary">${item.count}</span>`;
+            row.appendChild(countCell);
+            
+            // Percentual
+            const pctCell = document.createElement('td');
+            pctCell.className = 'text-center';
+            pctCell.textContent = `${item.percentage}%`;
+            row.appendChild(pctCell);
+            
+            // Última Utilização
+            const dateCell = document.createElement('td');
+            dateCell.className = 'text-center';
+            dateCell.textContent = item.lastUse;
+            row.appendChild(dateCell);
+            
+            tbody.appendChild(row);
+        });
+    }
+
+    /**
+     * Oculta os resultados do perfil
+     */
+    function hideProfileResults() {
+        document.getElementById('profilePlaceholder').style.display = 'block';
+        document.getElementById('profileSummaryCard').style.display = 'none';
+        document.getElementById('profileResult').style.display = 'none';
+        
+        if (profileChartInstance) {
+            profileChartInstance.destroy();
+            profileChartInstance = null;
+        }
+    }
+</script>

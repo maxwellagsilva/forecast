@@ -40,6 +40,231 @@
                 </tbody>
             </table>
         </div>
-
     </div>
 </div>
+
+<script>
+    /**
+     * Inicializa a página de Auditoria
+     */
+    function initAudit() {
+        const tbody = document.getElementById('auditTableBody');
+        if (tbody) {
+            tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4"><div class="spinner-border text-primary"></div><p class="text-muted mt-2">Carregando logs...</p></td></tr>';
+        }
+        
+        google.script.run
+            .withSuccessHandler(logs => {
+                console.log("Logs recebidos:", logs); // Debug
+                renderAuditTable(logs);
+            })
+            .withFailureHandler(err => {
+                console.error("Erro ao carregar logs:", err); // Debug
+                showToast(`Erro ao carregar logs: ${err.message}`, false);
+                const tbody = document.getElementById('auditTableBody');
+                if (tbody) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-danger">Erro ao carregar logs de auditoria</td></tr>';
+                }
+            })
+            .getAuditLogs(200);
+    }
+
+    /**
+     * Renderiza a tabela de logs de auditoria
+     */
+    function renderAuditTable(logs) {
+        const tbody = document.getElementById('auditTableBody');
+        if (!tbody) {
+            console.error("Elemento auditTableBody não encontrado!");
+            return;
+        }
+        
+        tbody.innerHTML = '';
+        
+        console.log("Renderizando", logs ? logs.length : 0, "logs"); // Debug
+        
+        if (!logs || logs.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">Nenhum log de auditoria encontrado</td></tr>';
+            return;
+        }
+        
+        // Mapeamento de ações para badges coloridos
+        const actionBadges = {
+            'UPLOAD_FORECAST_XLSX': { color: 'primary', icon: 'upload', text: 'Upload Forecast' },
+            'UPLOAD_DURATION_XLSX': { color: 'info', icon: 'schedule', text: 'Upload Duração' },
+            'SAVE_OBSERVATIONS': { color: 'success', icon: 'save', text: 'Salvar Observações' },
+            'CLOSE_DAY': { color: 'danger', icon: 'lock', text: 'Fechar Dia' },
+            'UPDATE_CATALOG_NAMES': { color: 'warning', icon: 'edit', text: 'Editar Catálogo' },
+            'UPDATE_CATALOG_INVENTORY': { color: 'info', icon: 'inventory', text: 'Atualizar Inventário' }
+        };
+        
+        logs.forEach(log => {
+            const row = document.createElement('tr');
+            
+            // Data/Hora
+            const timestampCell = document.createElement('td');
+            const timestamp = log.timestamp || "";
+            // Formatar a data se for ISO
+            let displayTime = timestamp;
+            try {
+                if (timestamp.includes('T')) {
+                    const d = new Date(timestamp);
+                    displayTime = d.toLocaleString('pt-BR', { 
+                        day: '2-digit', 
+                        month: '2-digit', 
+                        year: 'numeric',
+                        hour: '2-digit', 
+                        minute: '2-digit'
+                    });
+                }
+            } catch (e) {
+                console.log("Erro ao formatar data:", e);
+            }
+            timestampCell.textContent = displayTime;
+            row.appendChild(timestampCell);
+            
+            // Usuário
+            const userCell = document.createElement('td');
+            userCell.innerHTML = `<span class="text-truncate d-inline-block" style="max-width: 230px;" title="${esc(log.user || '')}">${esc(log.user || '')}</span>`;
+            row.appendChild(userCell);
+            
+            // Ação (Badge)
+            const actionCell = document.createElement('td');
+            const actionConfig = actionBadges[log.action] || { color: 'secondary', icon: 'info', text: log.action };
+            actionCell.innerHTML = `
+                <span class="badge bg-${actionConfig.color}">
+                    <span class="material-symbols-outlined" style="font-size: 0.9rem; vertical-align: middle;">${actionConfig.icon}</span>
+                    ${actionConfig.text}
+                </span>
+            `;
+            row.appendChild(actionCell);
+            
+            // Detalhes (JSON formatado)
+            const detailsCell = document.createElement('td');
+            try {
+                const detailsObj = typeof log.details === 'string' ? JSON.parse(log.details) : log.details;
+                const detailsText = formatAuditDetails(log.action, detailsObj);
+                detailsCell.innerHTML = `<small class="text-muted">${detailsText}</small>`;
+            } catch (e) {
+                detailsCell.innerHTML = `<small class="text-muted">${esc(log.details || '')}</small>`;
+            }
+            row.appendChild(detailsCell);
+            
+            tbody.appendChild(row);
+        });
+        
+        // Inicializa DataTables (se ainda não foi inicializado)
+        if ($.fn.DataTable.isDataTable('#auditTable')) {
+            $('#auditTable').DataTable().destroy();
+        }
+        
+        $('#auditTable').DataTable({
+            language: { url: "//cdn.datatables.net/plug-ins/2.0.8/i18n/pt-BR.json" },
+            order: [[0, 'desc']], // Mais recentes primeiro
+            pageLength: 25,
+            columnDefs: [
+                { orderable: true, targets: 0 }, // Data/Hora
+                { orderable: true, targets: 1 }, // Usuário
+                { orderable: true, targets: 2 }, // Ação
+                { orderable: false, targets: 3 } // Detalhes
+            ]
+        });
+        // Inicializa tooltips dos badges
+        setTimeout(() => {
+            const tooltips = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+            tooltips.forEach(el => {
+                new bootstrap.Tooltip(el);
+            });
+        }, 100);
+    }
+
+    /**
+     * Formata os detalhes do log de forma legível
+     */
+    function formatAuditDetails(action, detailsObj) {
+        if (!detailsObj || typeof detailsObj !== 'object') {
+            return '<em class="text-muted">Sem detalhes</em>';
+        }
+        
+        switch(action) {
+            case 'UPLOAD_FORECAST_XLSX':
+                const dates = detailsObj.datesImported || [];
+                let datesList = '';
+                
+                if (dates.length > 3) {
+                    const visibleDates = dates.slice(0, 3).join(', ');
+                    const hiddenDates = dates.slice(3);
+                    const hiddenCount = hiddenDates.length;
+                    const tooltipText = hiddenDates.join(', ');
+                    
+                    datesList = `${visibleDates} <span class="badge bg-secondary" 
+                        data-bs-toggle="tooltip" 
+                        data-bs-placement="top" 
+                        data-bs-html="true"
+                        title="${esc(tooltipText)}" 
+                        style="cursor: help;">
+                        +${hiddenCount} mais
+                    </span>`;
+                } else {
+                    datesList = dates.join(', ');
+                }
+                
+                return `
+                    <strong>Arquivo:</strong> ${esc(detailsObj.filename || 'N/A')}<br>
+                    <strong>Datas:</strong> ${datesList}<br>
+                    <span class="badge bg-success-subtle text-success border border-success">✓ ${detailsObj.rowsInserted || 0} inseridos</span>
+                    <span class="badge bg-info-subtle text-info border border-info">↻ ${detailsObj.rowsUpdated || 0} atualizados</span>
+                    <span class="badge bg-warning-subtle text-warning border border-warning">⊗ ${detailsObj.rowsDeactivated || 0} desativados</span>
+                `;
+            
+            case 'UPLOAD_DURATION_XLSX':
+                return `
+                    <strong>Arquivo:</strong> ${esc(detailsObj.filename || 'N/A')}<br>
+                    <span class="badge bg-primary-subtle text-primary border border-primary">📋 ${detailsObj.rowsUpdated || 0} procedimentos atualizados</span>
+                `;
+            
+            case 'SAVE_OBSERVATIONS':
+                return `
+                    <span class="badge bg-success-subtle text-success border border-success">
+                        💾 ${detailsObj.totalUpdated || 0} observações salvas
+                    </span> de ${detailsObj.recordCount || 0} registros processados
+                `;
+            
+            case 'CLOSE_DAY':
+                const snapshotIcon = detailsObj.snapshotCreated ? '✅' : '❌';
+                const snapshotClass = detailsObj.snapshotCreated ? 'text-success' : 'text-danger';
+                return `
+                    <strong>Data fechada:</strong> <span class="badge bg-danger text-white">${esc(detailsObj.date || 'N/A')}</span><br>
+                    <span class="${snapshotClass}">${snapshotIcon} Snapshot criado: <strong>${detailsObj.snapshotCreated ? 'Sim' : 'Não'}</strong></span>
+                `;
+            
+            case 'UPDATE_CATALOG_NAMES':
+                return `
+                    <span class="badge bg-warning-subtle text-warning border border-warning">
+                        📝 ${detailsObj.updated || 0} linhas atualizadas
+                    </span> no catálogo
+                    ${detailsObj.team ? `<br><strong>Equipe:</strong> ${esc(detailsObj.team)}` : ''}
+                `;
+            
+            case 'UPDATE_CATALOG_INVENTORY':
+                return `
+                    <span class="badge bg-info-subtle text-info border border-info">
+                        📦 ${detailsObj.updated || 0} equipamentos atualizados
+                    </span> no inventário
+                    ${detailsObj.team ? `<br><strong>Equipe:</strong> ${esc(detailsObj.team)}` : ''}
+                `;
+            
+            default:
+                // Para ações desconhecidas, tenta formatar o JSON de forma legível
+                const entries = Object.entries(detailsObj).slice(0, 3);
+                if (entries.length === 0) return '<em class="text-muted">Sem detalhes</em>';
+                
+                return entries.map(([key, value]) => {
+                    const displayValue = typeof value === 'object' 
+                        ? JSON.stringify(value).substring(0, 50) + '...'
+                        : String(value);
+                    return `<strong>${key}:</strong> ${esc(displayValue)}`;
+                }).join('<br>');
+        }
+    }
+</script>

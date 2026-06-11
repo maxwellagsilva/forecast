@@ -27,6 +27,135 @@
                 Selecione um equipamento acima para gerar o gráfico de tendência.
             </div>
         </div>
-        
     </div>
 </div>
+
+<script>
+    let trendChartInstance = null;
+
+    /**
+     * Inicializa a página de Análises, carregando o dropdown de equipamentos.
+     */
+    function initAnalytics() {
+        google.script.run
+            .withSuccessHandler(equipNames => {
+                const select = document.getElementById('analyticsEquipSelect');
+                if (!select) return;
+                
+                select.innerHTML = '<option value="">-- Selecione um equipamento --</option>'; // Placeholder
+                
+                equipNames.forEach(name => {
+                    const opt = document.createElement('option');
+                    opt.value = name;
+                    opt.textContent = name;
+                    select.appendChild(opt);
+                });
+                
+                // Adiciona o listener para carregar o gráfico ao mudar
+                select.addEventListener('change', (e) => {
+                    const equipName = e.target.value;
+                    if (equipName) {
+                        loadAnalyticsChart(equipName);
+                    } else {
+                        // Limpa o gráfico se "Selecione" for escolhido
+                        if (trendChartInstance) trendChartInstance.destroy();
+                        document.getElementById('analyticsPlaceholder').style.display = 'block';
+                    }
+                });
+            })
+            .withFailureHandler(err => {
+                showToast(`Erro ao carregar equipamentos: ${err.message}`, false);
+                const select = document.getElementById('analyticsEquipSelect');
+                if (select) select.innerHTML = '<option value="">Falha ao carregar</option>';
+            })
+            .getAnalyticsMetadata();
+    }
+
+    /**
+     * Chama o backend para buscar os dados do gráfico para o equipamento selecionado.
+     * @param {string} equipName - O nome de exibição do equipamento.
+     */
+    function loadAnalyticsChart(equipName) {
+        showLoadingModal("Gerando Análise...", `Buscando histórico para ${equipName}.`);
+        
+        google.script.run
+            .withSuccessHandler(data => {
+                hideLoadingModal();
+                document.getElementById('analyticsPlaceholder').style.display = 'none';
+                renderAnalyticsChart(data, equipName);
+            })
+            .withFailureHandler(err => {
+                hideLoadingModal();
+                showToast(`Erro ao gerar gráfico: ${err.message}`, false);
+                document.getElementById('analyticsPlaceholder').style.display = 'block';
+                if (trendChartInstance) trendChartInstance.destroy();
+            })
+            .getTrendData(equipName);
+    }
+
+    /**
+     * Renderiza o gráfico de tendência usando Chart.js.
+     * @param {object} data - O objeto de dados retornado do backend ({labels, demand, availability}).
+     * @param {string} equipName - O nome do equipamento (para o título).
+     */
+    function renderAnalyticsChart(data, equipName) {
+        const ctx = document.getElementById('trendChart');
+        if (!ctx) return;
+
+        // Destrói o gráfico anterior para evitar sobreposição
+        if (trendChartInstance) {
+            trendChartInstance.destroy();
+        }
+
+        // Linha 2 (Disponibilidade) precisa ter o mesmo tamanho da Linha 1 (Demanda)
+        const availabilityData = new Array(data.labels.length).fill(data.availability);
+
+        trendChartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: data.labels, // Eixo X
+                datasets: [
+                    {
+                        label: 'Demanda (Usos/Dia)',
+                        data: data.demand, // Linha 1
+                        borderColor: 'rgb(255, 99, 132)',
+                        backgroundColor: 'rgba(255, 99, 132, 0.5)',
+                        tension: 0.1,
+                        fill: false
+                    },
+                    {
+                        label: `Disponibilidade Atual (${data.availability} unid.)`,
+                        data: availabilityData, // Linha 2
+                        borderColor: 'rgb(54, 162, 235)',
+                        backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                        borderDash: [5, 5], // Linha tracejada
+                        fill: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    title: {
+                        display: true,
+                        text: `Tendência: ${equipName}`,
+                        font: { size: 16 }
+                    },
+                    tooltip: {
+                        mode: 'index',
+                        intersect: false
+                    }
+                },
+                scales: {
+                    x: {
+                        title: { display: true, text: 'Data do Snapshot' }
+                    },
+                    y: {
+                        title: { display: true, text: 'Quantidade' },
+                        min: 0 // Garante que o eixo Y comece no zero
+                    }
+                }
+            }
+        });
+    }
+</script>

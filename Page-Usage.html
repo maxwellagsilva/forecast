@@ -25,6 +25,60 @@
                 Por favor, selecione uma data para visualizar as utilizações.
             </div>
         </div>
-        
     </div>
 </div>
+
+<script>
+    // UTILIZAÇÕES POR HORÁRIO
+    function initUsage() {
+        google.script.run
+            .withSuccessHandler(dates => renderUsageDateChips(dates || []))
+            .withFailureHandler(() => {})
+            .getAvailableDates('current');
+    }
+
+    function renderUsageDateChips(dates) {
+        const wrap = document.getElementById('usageDateChips');
+        if(!wrap) return;
+        wrap.innerHTML = '';
+        if (!dates.length) {
+            wrap.innerHTML = '<span class="text-muted">Sem datas ativas.</span>';
+            const usageResult = document.getElementById('usageResult');
+            if(usageResult) usageResult.innerHTML = '';
+            const summaryUsage = document.getElementById('summaryUsage');
+            if(summaryUsage) summaryUsage.textContent = '';
+            return;
+        }
+        let first = true;
+        dates.forEach(d => {
+            const chip = makeChip(d, first);
+            chip.addEventListener('click', () => {
+                setActiveChip(chip, wrap);
+                loadUsageForDate(d);
+            });
+            wrap.appendChild(chip);
+            if (first) { loadUsageForDate(d); first = false; }
+        });
+    }
+
+    function loadUsageForDate(d) {
+        showLoadingModal("Carregando Utilizações...");
+        google.script.run
+            .withSuccessHandler(res => {
+                hideLoadingModal();
+                const box = document.getElementById('usageResult');
+                if(box) box.innerHTML = res && res.html ? res.html : '<p class="text-muted">Sem dados.</p>';
+                const sum = document.getElementById('summaryUsage');
+                if (sum) {
+                    if (res && res.meta) {
+                        sum.textContent = `Equipamentos: ${res.meta.equipamentos} • Horários: ${res.meta.horarios} • Usos: ${res.meta.total}`;
+                    } else sum.textContent = '';
+                }
+            })
+            .withFailureHandler(err => {
+                hideLoadingModal();
+                showToast('Erro ao carregar utilizações: ' + err.message, false);
+            })
+            .getUsageByHour({ mode: 'current', date: d });
+    }
+</script>

@@ -119,3 +119,288 @@
         </div>
     </div>
 </div>
+<script>
+let ganttCurrentData = null;
+
+/**
+ * Inicializa a página de Gantt
+ */
+function initGantt() {
+    loadGanttDates();
+}
+
+/**
+ * Carrega as datas disponíveis para o select
+ */
+function loadGanttDates() {
+    const select = document.getElementById('ganttDateSelect');
+    if (!select) return;
+
+    // Feedback visual de carregamento no dropdown
+    select.innerHTML = '<option value="">Carregando datas...</option>';
+
+    google.script.run
+        .withSuccessHandler(dates => {
+            select.innerHTML = '<option value="">Selecione uma data...</option>';
+
+            if (!dates || dates.length === 0) {
+                const option = document.createElement('option');
+                option.text = "Nenhuma data ativa";
+                select.appendChild(option);
+                return;
+            }
+
+            dates.forEach(date => {
+                const option = document.createElement('option');
+                option.value = date;
+                option.textContent = date;
+                select.appendChild(option);
+            });
+
+            // Seleciona a última data automaticamente e carrega o gráfico
+            if (dates.length > 0) {
+                select.value = dates[dates.length - 1];
+                loadGanttChart();
+            }
+        })
+        .withFailureHandler(err => {
+            console.error(err);
+            showToast(`Erro ao carregar datas: ${err.message}`, false);
+            select.innerHTML = '<option value="">Erro ao carregar</option>';
+        })
+        .getAvailableDates('current');
+}
+
+/**
+ * Carrega os dados e renderiza o gráfico de Gantt
+ */
+function loadGanttChart() {
+    const dateSelect = document.getElementById('ganttDateSelect');
+    const selectedDate = dateSelect.value;
+    
+    if (!selectedDate) {
+        showGanttPlaceholder();
+        return;
+    }
+    
+    showLoadingModal("Gerando Gráfico de Gantt...", "Processando dados dos equipamentos");
+    
+    google.script.run
+        .withSuccessHandler(data => {
+            hideLoadingModal();
+            ganttCurrentData = data;
+            renderGanttChart(data);
+            updateGanttStats(data);
+        })
+        .withFailureHandler(err => {
+            hideLoadingModal();
+            showToast(`Erro ao carregar Gantt: ${err.message}`, false);
+        })
+        .getGanttData(selectedDate);
+}
+
+/**
+ * Renderiza o gráfico de Gantt OTIMIZADO (Com empilhamento visual)
+ */
+function renderGanttChart(data) {
+    if (!data || data.length === 0) {
+        showGanttPlaceholder();
+        return;
+    }
+    
+    document.getElementById('ganttPlaceholder').style.display = 'none';
+    document.getElementById('ganttChartContainer').style.display = 'block';
+    
+    const container = document.getElementById('ganttChartContent');
+    
+    // Configurações do gráfico
+    const equipmentWidth = 250; 
+    const timelineWidth = 1440; // 1 pixel por minuto
+    const baseRowHeight = 45;   
+    const barHeight = 30;       
+    const laneStep = 35;        
+    
+    let html = '<div style="display: flex; position: relative;">';
+    
+    // --- 1. Coluna de equipamentos (fixa) ---
+    html += '<div style="width: ' + equipmentWidth + 'px; position: sticky; left: 0; background: white; z-index: 20; border-right: 2px solid #dee2e6; box-shadow: 2px 0 5px rgba(0,0,0,0.05);">';
+    html += '<div style="height: 50px; font-weight: bold; border-bottom: 2px solid #dee2e6; display: flex; align-items: center; padding: 0 10px; background: #f8f9fa; color: #495057;">Equipamento</div>';
+    
+    // Pré-cálculo de layout (Lanes - Empilhamento)
+    const renderData = data.map(eq => {
+        let lanes = []; // Array de horários de fim da última tarefa na faixa
+        
+        // Ordena eventos por início
+        let sortedEvents = eq.timeline.filter(e => e.type === 'surgery' || e.type === 'turnaround')
+                                      .sort((a,b) => a.startMin - b.startMin);
+        
+        sortedEvents.forEach(ev => {
+            let placed = false;
+            // Tenta encaixar na primeira faixa disponível
+            for (let i = 0; i < lanes.length; i++) {
+                if (lanes[i] <= ev.startMin) {
+                    ev.lane = i;
+                    lanes[i] = ev.endMin; // Atualiza o fim da faixa
+                    placed = true;
+                    break;
+                }
+            }
+            // Se não couber, cria nova faixa
+            if (!placed) {
+                ev.lane = lanes.length;
+                lanes.push(ev.endMin);
+            }
+        });
+        
+        eq.maxLanes = Math.max(1, lanes.length);
+        eq.totalHeight = Math.max(baseRowHeight, (eq.maxLanes * laneStep) + 10);
+        return eq;
+    });
+
+    // Renderiza Nomes dos Equipamentos
+    renderData.forEach(eq => {
+        const statusIcon = eq.status === 'critical' ? '🔴' : eq.status === 'warning' ? '⚠️' : eq.status === 'ok' ? '🟢' : '⚪';
+        
+        html += `<div class="gantt-equipment-row" data-status="${eq.status}" style="height: ${eq.totalHeight}px; border-bottom: 1px solid #dee2e6; display: flex; align-items: center; padding: 0 10px; font-size: 13px; transition: background 0.2s;">`;
+        html += `<span style="margin-right: 8px; font-size: 10px;">${statusIcon}</span>`;
+        html += `<div style="flex: 1; overflow: hidden;">`;
+        html += `<div style="font-weight:600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${eq.equipment}">${eq.equipment}</div>`;
+        
+        if (eq.available !== null) {
+            // Mostra Disponibilidade vs Pico
+            const isOver = eq.peakUsage > eq.available;
+            const color = isOver ? 'red' : '#666';
+            html += `<div style="font-size: 11px; color: ${color}; margin-top:2px;">`;
+            html += `Pico: <strong>${eq.peakUsage}</strong> / Disp: <strong>${eq.available}</strong>`;
+            html += `</div>`;
+        }
+        html += '</div></div>';
+    });
+    
+    html += '</div>'; // Fim coluna equipamentos
+    
+    // --- 2. Timeline (Scrollável) ---
+    html += '<div style="flex: 1; overflow-x: auto; background-image: linear-gradient(to right, #f8f9fa 1px, transparent 1px); background-size: 60px 100%;">';
+    
+    // Cabeçalho de horas
+    html += '<div style="height: 50px; border-bottom: 2px solid #dee2e6; display: flex; background: #f8f9fa; position: sticky; top:0; z-index:15;">';
+    for (let h = 0; h < 24; h++) {
+        const hourText = (h < 10 ? '0' : '') + h + ':00';
+        html += '<div style="width: 60px; min-width: 60px; border-right: 1px solid #e0e0e0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #666; font-weight: 500;">' + hourText + '</div>';
+    }
+    html += '</div>';
+    
+    // Linhas de equipamentos
+    renderData.forEach(eq => {
+        html += `<div class="gantt-equipment-row" data-status="${eq.status}" style="height: ${eq.totalHeight}px; border-bottom: 1px solid #dee2e6; position: relative; background: transparent;">`;
+        
+        // Grid de horas (linhas verticais sutis)
+        for (let h = 0; h < 24; h++) {
+            html += `<div style="position: absolute; left: ${h * 60}px; width: 60px; height: 100%; border-right: 1px dashed #f0f0f0; pointer-events: none;"></div>`;
+        }
+        
+        // Renderiza Eventos
+        eq.timeline.forEach(event => {
+            const left = (event.startMin / 1440) * timelineWidth;
+            const width = ((event.endMin - event.startMin) / 1440) * timelineWidth;
+            const top = (event.lane || 0) * laneStep + 5; // Usa a Lane calculada
+            
+            if (event.type === 'surgery') {
+                const color = eq.status === 'critical' ? '#dc3545' : eq.status === 'warning' ? '#ffc107' : '#198754';
+                
+                // Tooltip rico
+                const tooltipTitle = `Cirurgião: ${event.surgeon || 'N/A'}\nSala: ${event.room || 'N/A'}\nProc: ${event.proc || 'N/A'}\nHorário: ${event.startTime} - ${event.endTime}`;
+                
+                html += `<div style="position: absolute; left: ${left}px; width: ${Math.max(width, 2)}px; height: ${barHeight}px; top: ${top}px; 
+                         background: ${color}; border-radius: 4px; display: flex; align-items: center; padding-left: 5px;
+                         font-size: 11px; color: white; font-weight: 500; overflow: hidden; cursor: pointer; 
+                         box-shadow: 0 2px 4px rgba(0,0,0,0.15); z-index: 5;" 
+                         title="${tooltipTitle}" data-bs-toggle="tooltip">`;
+                         
+                html += `<span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">`;
+                html += `<strong>${event.room || '?'}</strong> ${event.surgeon}`;
+                html += `</span>`;
+                html += `</div>`;
+                
+            } else if (event.type === 'turnaround') {
+                html += `<div style="position: absolute; left: ${left}px; width: ${Math.max(width, 1)}px; height: ${barHeight - 10}px; top: ${top + 5}px; 
+                         background: repeating-linear-gradient(45deg, #e9ecef, #e9ecef 5px, #ced4da 5px, #ced4da 10px); 
+                         border-radius: 2px; opacity: 0.8; z-index: 4;" 
+                         title="Higienização/Turnaround: ${event.startTime} - ${event.endTime}"></div>`;
+            }
+        });
+        
+        html += '</div>';
+    });
+    
+    html += '</div>'; // Fim timeline
+    html += '</div>'; // Fim flex container
+    
+    container.innerHTML = html;
+    
+    // Re-inicializa tooltips do Bootstrap
+    setTimeout(() => {
+        var tooltipTriggerList = [].slice.call(container.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+    }, 100);
+}
+
+/**
+ * Atualiza as estatísticas do Gantt
+ */
+function updateGanttStats(data) {
+    let total = data.length;
+    let ok = 0, warning = 0, critical = 0;
+    
+    data.forEach(eq => {
+        if (eq.status === 'ok') ok++;
+        else if (eq.status === 'warning') warning++;
+        else if (eq.status === 'critical') critical++;
+    });
+    
+    document.getElementById('ganttStatsTotal').textContent = total;
+    document.getElementById('ganttStatsOk').textContent = ok;
+    document.getElementById('ganttStatsWarning').textContent = warning;
+    document.getElementById('ganttStatsCritical').textContent = critical;
+}
+
+/**
+ * Mostra o placeholder quando não há dados
+ */
+function showGanttPlaceholder() {
+    document.getElementById('ganttPlaceholder').style.display = 'block';
+    document.getElementById('ganttChartContainer').style.display = 'none';
+}
+
+/**
+ * Filtra equipamentos por texto
+ */
+function filterGanttEquipment() {
+    const searchText = document.getElementById('ganttEquipmentFilter').value.toLowerCase();
+    const rows = document.querySelectorAll('.gantt-equipment-row');
+    
+    rows.forEach(row => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(searchText) ? 'flex' : 'none';
+    });
+}
+
+/**
+ * Filtra equipamentos por status
+ */
+function filterGanttByStatus() {
+    const statusFilter = document.getElementById('ganttStatusFilter').value;
+    const rows = document.querySelectorAll('.gantt-equipment-row');
+    
+    rows.forEach(row => {
+        const status = row.getAttribute('data-status');
+        if (statusFilter === 'all') {
+            row.style.display = 'flex';
+        } else {
+            row.style.display = status === statusFilter ? 'flex' : 'none';
+        }
+    });
+}
+</script>

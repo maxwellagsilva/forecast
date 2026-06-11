@@ -395,19 +395,59 @@ function processUploadedFile(base64, filename, options) {
 }
 
 /**
+ * Ponto de entrada direto para processamento de dados do front-end (SheetJS).
+ * Recebe matrizes de dados processadas no navegador, evitando a conversão lenta via Drive API.
+ */
+function processUploadedDataDirect(values, rawDates, filename, dateStr) {
+  try {
+    if (!values || values.length < 2) {
+      throw new Error("Planilha vazia ou sem cabeçalho.");
+    }
+    
+    // Identifica o tipo de arquivo pelos cabeçalhos
+    var header = values[0].map(function(h){ return (h || "").toString().trim(); });
+    var isForecast = header.indexOf("Data agenda") > -1 && header.indexOf("Equipamento") > -1;
+    var isDuration = header.indexOf("Procedimento") > -1 && header.indexOf("Dur") > -1;
+
+    var options = { deleteConverted: false, dateStr: dateStr };
+
+    if (isForecast) {
+      return processForecastDataDirect_(values, rawDates, filename, options);
+    } else if (isDuration) {
+      return processDurationDataDirect_(values, filename, options);
+    } else {
+      throw new Error("Arquivo não reconhecido. Verifique se as colunas 'Data agenda' e 'Equipamento' (para Forecast) ou 'Procedimento' e 'Dur' (para Duração) existem.");
+    }
+  } catch (e) {
+    Logger.log("Erro em processUploadedDataDirect: " + e.message + "\nStack: " + e.stack);
+    throw new Error("Falha no processamento: " + e.message);
+  }
+}
+
+/**
  * Processa o arquivo de DURAÇÃO (ex: duracao8a11nov.xlsx)
  * Faz UPSERT no banco de tempos (DB_DURATIONS).
  */
 function processDurationFile_(fileId, filename, options) {
+  try {
+    var ss = SpreadsheetApp.openById(fileId);
+    var sheet = ss.getSheets()[0];
+    var values = sheet.getDataRange().getValues(); 
+    return processDurationDataDirect_(values, filename, options);
+  } catch (e) {
+    Logger.log("Erro em processDurationFile_: " + e.message);
+    throw new Error(e.message);
+  }
+}
+
+/**
+ * Processa dados de DURAÇÃO diretamente de uma matriz em memória.
+ */
+function processDurationDataDirect_(values, filename, options) {
   var lock = LockService.getScriptLock();
   lock.waitLock(LOCK_TIMEOUT);
 
   try {
-    // 1. Ler planilha convertida (ID já vem do roteador)
-    var ss = SpreadsheetApp.openById(fileId);
-    var sheet = ss.getSheets()[0];
-    // Usamos getValues() para pegar 'Dur' como número, não DisplayValues
-    var values = sheet.getDataRange().getValues(); 
     if (!values || values.length < 2) throw new Error("Planilha de duração vazia.");
 
     // 2. Mapear colunas (Procedimento e Dur)
@@ -475,24 +515,47 @@ function processDurationFile_(fileId, filename, options) {
       rowsUpdated: updated
     });
 
-    // Retorna um objeto diferente do forecast
     return { updated: updated };
 
   } catch (e) {
-    Logger.log("Erro em processDurationFile_: " + e.message + "\nStack: " + e.stack);
-    throw new Error("Falha no processamento do arquivo de Duração: " + e.message);
+    Logger.log("Erro em processDurationDataDirect_: " + e.message + "\nStack: " + e.stack);
+    throw new Error("Falha no processamento dos dados de Duração: " + e.message);
   } finally {
     lock.releaseLock();
   }
 }
-
 
 /**
  * Processa o arquivo de FORECAST (lógica antiga do processXLSX).
  * Recebe o ID do arquivo já convertido pelo roteador.
  */
 function processForecastFile_(fileId, filename, options) {
-  // Esta função NÃO precisa de lock, pois as sub-funções (upsert) já o têm.
+  try {
+    var ss = SpreadsheetApp.openById(fileId);
+    ss.setSpreadsheetLocale('pt_BR');
+    SpreadsheetApp.flush();
+    var sheet = ss.getSheets()[0];
+    var values = sheet.getDataRange().getDisplayValues();
+    
+    // Procura o cabeçalho e a coluna de data para ler rawDates
+    var header = values[0].map(function(h){ return (h || "").toString().trim(); });
+    var idxData = findColIndex_(header, "Data agenda");
+    var rawDates = [];
+    if (idxData > -1) {
+      rawDates = sheet.getRange(1, idxData + 1, sheet.getLastRow(), 1).getValues().map(function(r){ return r[0]; });
+    }
+
+    return processForecastDataDirect_(values, rawDates, filename, options);
+  } catch (e) {
+    Logger.log("Erro em processForecastFile_: " + e.message);
+    throw new Error(e.message);
+  }
+}
+
+/**
+ * Processa dados de FORECAST diretamente de matrizes na memória (SheetJS).
+ */
+function processForecastDataDirect_(values, rawDates, filename, options) {
   try {
     options = options || {};
     var stripQuantities = true;                 
@@ -502,28 +565,34 @@ function processForecastFile_(fileId, filename, options) {
     // 0b) Lê o banco de tempos (Procedimento -> Duração)
     var durationMap = getDurationMap_();
 
-    // 1) Lê a planilha (ID já vem do roteador)
-    var ss = SpreadsheetApp.openById(fileId);
-    ss.setSpreadsheetLocale('pt_BR');
-    SpreadsheetApp.flush();
-    var sheet = ss.getSheets()[0];
-    var values = sheet.getDataRange().getDisplayValues();
     if (!values || values.length < 2) {
       throw new Error("Planilha vazia ou sem linhas suficientes.");
     }
 
     // 2) Mapeia colunas
     var header = values[0].map(function(h){ return (h || "").toString().trim(); });
-    // ADICIONADO "Observação" na lista de colunas obrigatórias ou opcionais
     var idx = indexColumns_(header, ["Data agenda","Hora","Cirurgião","Paciente","Procedimento","Sala","Equipamento","Atendimento"]);
     idx["Dt nascimento"] = findColIndex_(header, "Dt nascimento");
-    idx["Observação"] = findColIndex_(header, "Observação"); // Captura índice da Observação
+    idx["Observação"] = findColIndex_(header, "Observação");
+
+    // Converte datas serializadas do JSON do cliente de volta para objetos Date
+    if (rawDates && rawDates.length > 0) {
+      rawDates = rawDates.map(function(val) {
+        if (typeof val === 'string' && (val.indexOf('-') > -1 || val.indexOf('T') > -1)) {
+          var d = new Date(val);
+          if (!isNaN(d.getTime())) return d;
+        }
+        return val;
+      });
+    }
 
     // Leitura nativa de datas (evita ambiguidades de formato de string)
     var resolvedDates = [];
     if (idx["Data agenda"] > -1) {
       try {
-        var rawDates = sheet.getRange(1, idx["Data agenda"] + 1, sheet.getLastRow(), 1).getValues().map(function(r){ return r[0]; });
+        if (!rawDates || rawDates.length === 0) {
+          rawDates = values.map(function(row){ return row[idx["Data agenda"]]; });
+        }
         resolvedDates = resolveDateValues_(rawDates, values, idx["Data agenda"]);
       } catch(e) {
         Logger.log("Erro ao carregar/resolver datas nativas: " + e.message);
@@ -540,7 +609,7 @@ function processForecastFile_(fileId, filename, options) {
       var cir  = safeCell_(row[idx["Cirurgião"]]);
       var pac = safeCell_(row[idx["Paciente"]]);
       var dtNasc = (idx["Dt nascimento"] > -1) ? safeCell_(row[idx["Dt nascimento"]]) : "";
-      var obsRaw = (idx["Observação"] > -1) ? safeCell_(row[idx["Observação"]]) : ""; // Lê a observação
+      var obsRaw = (idx["Observação"] > -1) ? safeCell_(row[idx["Observação"]]) : "";
       var sala = safeCell_(row[idx["Sala"]]); 
       var proc = safeCell_(row[idx["Procedimento"]]);
       var atendimento = safeCell_(row[idx["Atendimento"]]);
@@ -551,9 +620,8 @@ function processForecastFile_(fileId, filename, options) {
       var dataKey  = dateKey_(dataDisp);
       var horaDisp = formatTimeDisplay_(horaRaw);
 
-      // Busca a duração no mapa
       var procKey = normalizeForKey_(proc);
-      var duracaoMin = durationMap[procKey] || 0; // 0 se não encontrar
+      var duracaoMin = durationMap[procKey] || 0;
 
       var itens = splitEquipamentos_(eqTxt, stripQuantities);
       if (!itens.length) itens = [""];
@@ -588,7 +656,6 @@ function processForecastFile_(fileId, filename, options) {
           ObservacaoPlanilha: obsRaw,
           Active: "TRUE"
         });
-  
       });
     }
 
@@ -605,31 +672,27 @@ function processForecastFile_(fileId, filename, options) {
       if (x.Data) {
         uploadDates[x.Data] = true;
 
-        // --- CORREÇÃO: GERA O ID DA CIRURGIA (NÃO DO EQUIPAMENTO) ---
-        // Isso garante que a flag fique vinculada ao PACIENTE, e não a uma linha solta
         var surgeryRawKey = x.DataKey + "|" + x.Hora + "|" + x.Sala + "|" + x.Cirurgiao + "|" + x.Paciente;
         var surgeryDigest = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, surgeryRawKey);
         var surgeryId = surgeryDigest.map(function(b){ var h=(b&0xFF).toString(16); return h.length===1?'0'+h:h; }).join('');
 
-        // Detecta Flags (Robótica, Híbrida, Látex)
-        var flags = detectAutoFlags_(x.Sala, x.Equipamento); 
+        // Detecta Flags usando a nova função com Procedimento e Observação!
+        var flags = detectAutoFlagsFromText_(x.Procedimento, x.ObservacaoPlanilha, x.Sala); 
         
-        // Se detectou algo, prepara para salvar
-        if (flags.isRobotica || flags.isHibrida || flags.isLatex) {
+        if (flags.isRobotica || flags.isHibrida || flags.isLatex || flags.isLocacao) {
            if (!metaUpdatesByDate[x.Data]) {
              metaUpdatesByDate[x.Data] = {};
            }
            
-           // Lógica de Merge: Se essa cirurgia já foi marcada por outro equipamento nessa iteração, mantém TRUE
            var existing = metaUpdatesByDate[x.Data][surgeryId] || {};
            
            metaUpdatesByDate[x.Data][surgeryId] = {
              isRobotica: existing.isRobotica || flags.isRobotica,
              isHibrida:  existing.isHibrida  || flags.isHibrida,
-             isLatex:    existing.isLatex    || flags.isLatex
+             isLatex:    existing.isLatex    || flags.isLatex,
+             isLocacao:  existing.isLocacao  || flags.isLocacao
            };
         }
-        // ------------------------------------
       }
     });
     
@@ -638,13 +701,11 @@ function processForecastFile_(fileId, filename, options) {
     // 5a) Salva os Metadados Automáticos (Geral)
     for (var dStr in metaUpdatesByDate) {
       if (metaUpdatesByDate.hasOwnProperty(dStr)) {
-        // 'geral' é o namespace onde ficam isRobotica e isHibrida no JSON
         updateSurgeryMetaBatch_(dStr, metaUpdatesByDate[dStr], 'geral'); 
       }
     }
-    var uploadDateList = Object.keys(uploadDates).sort(function(a,b){ return dateKey_(a).localeCompare(dateKey_(b)); });
 
-    // 5b) Calcula contagem de cirurgias por data (Data+Hora+Cirurgião+Sala)
+    // 5b) Calcula contagem de cirurgias por data
     var surgeryCountByDate = {};
     for (var r = 1; r < values.length; r++) {
       var row = values[r];
@@ -655,23 +716,21 @@ function processForecastFile_(fileId, filename, options) {
       
       if (!dataRaw) continue;
       
-      var dataDisp = formatDateDisplay_(dataRaw);
+      var dataDisp = resolvedDates[r] || formatDateDisplay_(dataRaw);
       var horaDisp = formatTimeDisplay_(horaRaw);
       
       if (!surgeryCountByDate[dataDisp]) {
         surgeryCountByDate[dataDisp] = {};
       }
       
-      // Chave única: Data + Hora + Cirurgião + Sala
       var surgeryKey = dataDisp + "|" + horaDisp + "|" + cir + "|" + sala;
       surgeryCountByDate[dataDisp][surgeryKey] = true;
     }
 
-    // Armazena no cache para cada data
     var cache = CacheService.getScriptCache();
     for (var dateKey in surgeryCountByDate) {
       var count = Object.keys(surgeryCountByDate[dateKey]).length;
-      cache.put('SURGERY_COUNT_' + dateKey_(dateKey), String(count), 21600); // 6 horas
+      cache.put('SURGERY_COUNT_' + dateKey_(dateKey), String(count), 21600);
     }
 
     // 6) UPSERT no DB
@@ -682,7 +741,6 @@ function processForecastFile_(fileId, filename, options) {
     var lastImportedDate = uploadDateList.length > 0 ? uploadDateList[uploadDateList.length - 1] : null;
     var htmlCurrent = buildHtmlFromDbCurrent_(db.dbSheet, lastImportedDate ? [lastImportedDate] : []);
 
-    // 8) Log de Auditoria
     logAuditAction_("UPLOAD_FORECAST_XLSX", {
       filename: filename,
       datesImported: uploadDateList,
@@ -693,7 +751,6 @@ function processForecastFile_(fileId, filename, options) {
 
     CacheService.getScriptCache().remove('ACTIVE_DATES_LIST');
 
-    // 9) Retorna o HTML (para a UI)
     return {
       html: htmlCurrent.html,
       meta: {
@@ -704,11 +761,11 @@ function processForecastFile_(fileId, filename, options) {
       }
     };
   } catch (e) {
-    Logger.log("Erro em processForecastFile_: " + e.message + "\nStack: " + e.stack);
+    Logger.log("Erro em processForecastDataDirect_: " + e.message + "\nStack: " + e.stack);
     throw new Error("Falha no processamento do arquivo de Forecast: " + e.message);
   }
 }
- 
+
 /**
  * Retorna o conteúdo HTML de um arquivo de página/componente.
  * @param {string} pageName O nome do arquivo HTML sem a extensão.
@@ -3416,10 +3473,12 @@ function getConsolidatedPrintData_(ss, date, rowsAll) {
       var isLatex = geral.isLatex || supr.latex; 
       var isRobotica = geral.isRobotica;
       var isHibrida = geral.isHibrida;
+      var isLocacao = geral.isLocacao || supr.isLocacao;
 
       if (isLatex) flagsCommon.push({type:'danger', text:'LÁTEX'});
       if (isRobotica) flagsCommon.push({type:'robotica', text:'Robótica'});
       if (isHibrida) flagsCommon.push({type:'hibrida', text:'Sala Híbrida'});
+      if (isLocacao) flagsCommon.push({type:'warning', text:'Locação'});
       if (geral.isCercar) flagsCommon.push({type:'dark', text:'Cercar Atend.'});
       // Mat. Consignado movido para a lista de suprimentos para detalhamento, 
       // mas mantemos na capa se for crítico (aqui decidi deixar na capa também se quiser)
@@ -6827,10 +6886,16 @@ function TESTE_FINAL() {
  * Lê o Excel e vincula à cirurgia. 
  * Suporta múltiplas datas no mesmo arquivo se houver coluna "Data".
  */
-function processSuppliesFile(base64, filename, fallbackDateStr) {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(30000); 
+function processSuppliesDataDirect(values, rawDates, filename, fallbackDateStr) {
+  try {
+    return processSuppliesDataDirect_(values, rawDates, filename, fallbackDateStr);
+  } catch (e) {
+    Logger.log("Erro em processSuppliesDataDirect: " + e.message);
+    throw new Error(e.message);
+  }
+}
 
+function processSuppliesFile(base64, filename, fallbackDateStr) {
   try {
     // 1. Converter e Ler Excel
     var fileId = saveTempFile_(base64, filename);
@@ -6840,29 +6905,63 @@ function processSuppliesFile(base64, filename, fallbackDateStr) {
     var sheet = ss.getSheets()[0];
     var values = sheet.getDataRange().getDisplayValues();
     
+    // Mapeia colunas de data possíveis para buscar rawDates
+    var header = values[0].map(function(h){ return (h || "").toString().trim(); });
+    var idxData = findColIndex_(header, "Data"); 
+    if (idxData === -1) idxData = findColIndex_(header, "Data Cirurgia");
+    if (idxData === -1) idxData = findColIndex_(header, "Dt Cirurgia");
+
+    var rawDates = [];
+    if (idxData > -1) {
+      rawDates = sheet.getRange(1, idxData + 1, sheet.getLastRow(), 1).getValues().map(function(r){ return r[0]; });
+    }
+
     // Limpeza imediata
     try { Drive.Files.update({ trashed: true }, fileId); } catch(e) {}
 
+    return processSuppliesDataDirect_(values, rawDates, filename, fallbackDateStr);
+  } catch (e) {
+    Logger.log("Erro em processSuppliesFile: " + e.message);
+    throw new Error(e.message);
+  }
+}
+
+function processSuppliesDataDirect_(values, rawDates, filename, fallbackDateStr) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000); 
+
+  try {
     if (!values || values.length < 2) throw new Error("Arquivo vazio ou sem cabeçalho.");
 
     // 2. Mapear Colunas
     var header = values[0].map(function(h){ return (h || "").toString().trim(); });
     
-    // Procura colunas de data possíveis
     var idxData = findColIndex_(header, "Data"); 
     if (idxData === -1) idxData = findColIndex_(header, "Data Cirurgia");
     if (idxData === -1) idxData = findColIndex_(header, "Dt Cirurgia");
 
-    // Se não achou coluna no arquivo e não tem data de fallback, erro.
     if (idxData === -1 && !fallbackDateStr) {
       throw new Error("Não foi encontrada coluna de 'Data' no arquivo e nenhuma data padrão foi selecionada.");
+    }
+
+    // Converte datas serializadas do JSON do cliente de volta para objetos Date
+    if (rawDates && rawDates.length > 0) {
+      rawDates = rawDates.map(function(val) {
+        if (typeof val === 'string' && (val.indexOf('-') > -1 || val.indexOf('T') > -1)) {
+          var d = new Date(val);
+          if (!isNaN(d.getTime())) return d;
+        }
+        return val;
+      });
     }
 
     // Leitura nativa de datas (evita ambiguidades de formato de string)
     var resolvedDates = [];
     if (idxData > -1) {
       try {
-        var rawDates = sheet.getRange(1, idxData + 1, sheet.getLastRow(), 1).getValues().map(function(r){ return r[0]; });
+        if (!rawDates || rawDates.length === 0) {
+          rawDates = values.map(function(row){ return row[idxData]; });
+        }
         resolvedDates = resolveDateValues_(rawDates, values, idxData);
       } catch(e) {
         Logger.log("Erro ao carregar/resolver datas nativas do Excel de Suprimentos: " + e.message);
@@ -6893,7 +6992,6 @@ function processSuppliesFile(base64, filename, fallbackDateStr) {
     var idxId = dbHeader.indexOf("ID");
     var idxDbData = dbHeader.indexOf("Data"); 
     var idxPac = dbHeader.indexOf("Paciente");
-    var idxCir = dbHeader.indexOf("Cirurgiao");
     
     // Cria índice complexo: { "DD/MM/YYYY | NOME_PACIENTE": ID_CIRURGIA }
     // Isso permite achar a cirurgia sabendo a data e o paciente
@@ -6946,15 +7044,23 @@ function processSuppliesFile(base64, filename, fallbackDateStr) {
         var necEspeciais = safeCell_(row[colMap.necessidades]).toLowerCase();
         var isLatex = (necEspeciais.indexOf("latex") > -1 || necEspeciais.indexOf("látex") > -1);
 
+        var procText = safeCell_(row[colMap.proc]);
+        var obsText = safeCell_(row[colMap.obs]);
+        var salaText = safeCell_(row[colMap.sala]);
+
+        // Auto-detect alerts from Suprimentos excel columns too!
+        var autoFlags = detectAutoFlagsFromText_(procText, obsText + " " + necEspeciais, salaText);
+
         var supplyData = {
           hora: safeCell_(row[colMap.hora]),
-          sala: safeCell_(row[colMap.sala]),
+          sala: salaText,
           convenio: safeCell_(row[colMap.convenio]),
           idade: safeCell_(row[colMap.idade]),
-          proc: safeCell_(row[colMap.proc]),
-          obs: safeCell_(row[colMap.obs]),
+          proc: procText,
+          obs: obsText,
           equipamentos: safeCell_(row[colMap.equip]), // Consignados/OPME
-          latex: isLatex,
+          latex: isLatex || autoFlags.isLatex,
+          isLocacao: autoFlags.isLocacao, // Mark locacao if auto-detected!
           updatedAt: new Date().getTime()
         };
 
@@ -6982,7 +7088,7 @@ function processSuppliesFile(base64, filename, fallbackDateStr) {
     };
 
   } catch (e) {
-    Logger.log("Erro processSuppliesFile: " + e.message);
+    Logger.log("Erro processSuppliesDataDirect_: " + e.message);
     throw new Error(e.message);
   } finally {
     lock.releaseLock();
@@ -7035,6 +7141,7 @@ function updateSurgeryMetaBatch_(dateStr, updatesMap, namespace) {
     'isRobotica', 
     'isHibrida', 
     'isLatex', 
+    'isLocacao',
     'isCercar', 
     'isSemFormulario', 
     'isMatConsig', 
@@ -7146,10 +7253,7 @@ function saveDepartmentData(dateStr, updatesMap, viewMode) {
 
 
 /**
- * Detecta flags automáticas (Robótica, Híbrida, Látex) baseadas em texto.
- */
-/**
- * Detecta flags automáticas (Robótica, Híbrida, Látex) baseadas em texto.
+ * Detecta flags automáticas (Robótica, Híbrida, Látex) baseadas em texto de sala e equipamento.
  */
 function detectAutoFlags_(sala, equipamentoTexto) {
   var s = normalize_(sala || "");
@@ -7170,6 +7274,47 @@ function detectAutoFlags_(sala, equipamentoTexto) {
   // 3. Látex: Procura por 'latex' ou 'alergia'
   if (/(latex|látex|alergia)/.test(s) || /(latex|látex|alergia)/.test(e)) {
     flags.isLatex = true;
+  }
+
+  return flags;
+}
+
+/**
+ * Detecta flags automáticas (Robótica, Híbrida, Látex, Locação) baseadas em procedimento, observação e sala.
+ */
+function detectAutoFlagsFromText_(proc, obs, sala) {
+  var p = normalize_(proc || "");
+  var o = normalize_(obs || "");
+  var s = normalize_(sala || "");
+  
+  var flags = { isRobotica: false, isHibrida: false, isLatex: false, isLocacao: false };
+
+  // 1. Robótica: Sala contendo "ROB" ou termos "robô", "robótica", "da vinci"
+  if (s.indexOf("rob") > -1 || 
+      /(robo|robotica|da vinci|davinci|mako|rosa)/.test(p) || 
+      /(robo|robotica|da vinci|davinci|mako|rosa)/.test(o)) {
+    flags.isRobotica = true;
+  }
+
+  // 2. Híbrida: Sala contendo "HIB" ou termos "híbrida", "hibrido", "arco", "hemodinâmica"
+  if (s.indexOf("hib") > -1 || 
+      /(hibrida|hibrido|arco|hemodinamica)/.test(p) || 
+      /(hibrida|hibrido|arco|hemodinamica)/.test(o)) {
+    flags.isHibrida = true;
+  }
+
+  // 3. Látex: Termos "látex", "latex", "alergia a látex"
+  if (/(latex|alergia.*latex)/.test(p) || 
+      /(latex|alergia.*latex)/.test(o) || 
+      /(latex|alergia.*latex)/.test(s)) {
+    flags.isLatex = true;
+  }
+
+  // 4. Locação: Termos "locação", "aluguel", "alugar", "arrendar"
+  if (/(locacao|aluguel|alugar|arrendar)/.test(p) || 
+      /(locacao|aluguel|alugar|arrendar)/.test(o) || 
+      /(locacao|aluguel|alugar|arrendar)/.test(s)) {
+    flags.isLocacao = true;
   }
 
   return flags;
@@ -7520,6 +7665,7 @@ function savePatientsPageBatch(dateStr, payload, viewMode) {
       'isRobotica', 
       'isHibrida', 
       'isLatex', 
+      'isLocacao',
       'isCercar', 
       'isSemFormulario', 
       'isMatConsig', 

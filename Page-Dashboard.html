@@ -109,3 +109,170 @@
 
     </div>
 </div>
+
+<script>
+    let dashboardTrendChartInstance = null;
+
+    /**
+     * Inicializa o Dashboard (carrega com 30 dias por padrão)
+     */
+    function initDashboard() {
+        loadDashboard();
+    }
+
+    /**
+     * Carrega os KPIs do Dashboard
+     */
+    function loadDashboard() {
+        const period = document.getElementById('dashboardPeriod').value;
+        
+        showLoadingModal("Calculando KPIs...", `Analisando últimos ${period} dias.`);
+        
+        google.script.run
+            .withSuccessHandler(data => {
+                hideLoadingModal();
+                renderDashboard(data);
+            })
+            .withFailureHandler(err => {
+                hideLoadingModal();
+                showToast(`Erro ao carregar dashboard: ${err.message}`, false);
+            })
+            .getDashboardKPIs(parseInt(period));
+    }
+
+    /**
+     * Renderiza todos os elementos do Dashboard
+     */
+    function renderDashboard(data) {
+        // 1. Taxa de Ocupação
+        document.getElementById('kpiOccupancyRate').textContent = data.occupancyRate + '%';
+        const occupancyBar = document.getElementById('kpiOccupancyBar');
+        occupancyBar.style.width = data.occupancyRate + '%';
+        
+        // Cor baseada no percentual
+        occupancyBar.className = 'progress-bar';
+        if (data.occupancyRate >= 90) occupancyBar.classList.add('bg-danger');
+        else if (data.occupancyRate >= 75) occupancyBar.classList.add('bg-warning');
+        else occupancyBar.classList.add('bg-success');
+        
+        // 2. Dias Críticos
+        document.getElementById('kpiCriticalDays').textContent = data.criticalDays;
+        
+        // 3. Equipamento Mais Usado
+        const topEqEl = document.getElementById('kpiTopEquipment');
+        topEqEl.textContent = `${data.topEquipment.name} (${data.topEquipment.count} usos)`;
+        topEqEl.title = data.topEquipment.name;
+        
+        // 4. Total de Cirurgias
+        document.getElementById('kpiTotalSurgeries').textContent = data.totalSurgeries;
+        
+        // 5. Gráfico de Tendência
+        renderDashboardTrendChart(data.trend);
+        
+        // 6. Tabela Top 5 Críticos
+        renderDashboardTop5Critical(data.top5Critical);
+    }
+
+    /**
+     * Renderiza o gráfico de tendência semanal
+     */
+    function renderDashboardTrendChart(trend) {
+        const ctx = document.getElementById('dashboardTrendChart');
+        if (!ctx) return;
+        
+        // Destrói gráfico anterior
+        if (dashboardTrendChartInstance) {
+            dashboardTrendChartInstance.destroy();
+        }
+        
+        dashboardTrendChartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: trend.labels,
+                datasets: [{
+                    label: 'Cirurgias por Semana',
+                    data: trend.data,
+                    borderColor: 'rgb(75, 192, 192)',
+                    backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return `${context.parsed.y} cirurgias`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { precision: 0 }
+                    }
+                }
+            }
+        });
+    }
+
+    /**
+     * Renderiza a tabela de Top 5 equipamentos críticos
+     */
+    function renderDashboardTop5Critical(top5) {
+        const tbody = document.getElementById('dashboardTop5Critical');
+        if (!tbody) return;
+        
+        tbody.innerHTML = '';
+        
+        if (!top5 || top5.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-success">✅ Nenhum equipamento crítico no período analisado!</td></tr>';
+            return;
+        }
+        
+        top5.forEach(item => {
+            const row = document.createElement('tr');
+            
+            // Equipamento
+            const eqCell = document.createElement('td');
+            eqCell.innerHTML = `<strong>${esc(item.equipment)}</strong>`;
+            row.appendChild(eqCell);
+            
+            // Dias Críticos
+            const daysCell = document.createElement('td');
+            daysCell.className = 'text-center';
+            daysCell.innerHTML = `<span class="badge bg-danger">${item.criticalDays}</span>`;
+            row.appendChild(daysCell);
+            
+            // Déficit Máximo
+            const deficitCell = document.createElement('td');
+            deficitCell.className = 'text-center text-danger fw-bold';
+            deficitCell.textContent = `-${item.maxDeficit}`;
+            row.appendChild(deficitCell);
+            
+            // Disponibilidade Atual
+            const availCell = document.createElement('td');
+            availCell.className = 'text-center';
+            availCell.textContent = item.currentAvailability;
+            row.appendChild(availCell);
+            
+            // Recomendação
+            const recCell = document.createElement('td');
+            if (item.maxDeficit > item.currentAvailability) {
+                recCell.innerHTML = '<span class="badge bg-danger">Compra Urgente</span>';
+            } else if (item.criticalDays > 5) {
+                recCell.innerHTML = '<span class="badge bg-warning text-dark">Aumentar Estoque</span>';
+            } else {
+                recCell.innerHTML = '<span class="badge bg-info">Monitorar</span>';
+            }
+            row.appendChild(recCell);
+            
+            tbody.appendChild(row);
+        });
+    }
+</script>

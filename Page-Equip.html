@@ -48,3 +48,163 @@
 
     </div>
 </div>
+<script>
+    // EQUIPAMENTOS
+    function loadEquip() {
+        showLoadingModal("Carregando Catálogo...");
+        google.script.run
+            .withSuccessHandler(res => {
+                hideLoadingModal();
+                catalogAllRows = (res && res.rows) ? res.rows : [];
+                catalogSheetUrl = (res && res.url) ? res.url : '';
+                renderEquipTeamOptions();
+                renderEquipTable();
+            })
+            .withFailureHandler(err => {
+                hideLoadingModal();
+                showToast('Erro ao carregar catálogo: ' + err.message, false);
+            })
+            .getCatalogForUi();
+    }
+
+    function renderEquipTeamOptions() {
+        const sel = document.getElementById('equipTeamFilter');
+        if(!sel) return;
+        const teams = Array.from(new Set(catalogAllRows.map(r => String(r.equipe||'').trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+        if (!teams.includes(teamEquip) && teams.length) teamEquip = teams.includes('ENGENHARIA CLÍNICA') ? 'ENGENHARIA CLÍNICA' : teams[0];
+        sel.innerHTML = teams.map(t => `<option ${t===teamEquip?'selected':''}>${esc(t)}</option>`).join('');
+        sel.onchange = () => { teamEquip = sel.value; renderEquipTable(); };
+        const link = document.getElementById('openSheetLink1');
+        if(link) link.href = catalogSheetUrl || '#';
+    }
+
+    function renderEquipTable() {
+        const wrap = document.getElementById('equipResult');
+        if (!wrap) return;
+
+        // Destrói a instância anterior, se existir
+        if ($.fn.DataTable.isDataTable('#equipTable')) {
+            $('#equipTable').DataTable().destroy();
+        }
+        wrap.innerHTML = ''; // Limpa a área
+
+        const rows = catalogAllRows.filter(r => String(r.equipe || '').trim() === String(teamEquip || '').trim());
+
+        if (!rows.length) {
+            wrap.innerHTML = '<p class="text-muted">Nenhuma linha para a equipe selecionada.</p>';
+            const summary = document.getElementById('summaryEquip');
+            if (summary) summary.textContent = '';
+            return;
+        }
+
+        // Cria a estrutura da tabela
+        let html = '<table id="equipTable" class="table table-bordered table-hover" style="width:100%">';
+        html += '<thead class="table-light"><tr>';
+        html += '<th>Descrição (TASY)</th>';
+        html += '<th>Equipamento</th>';
+        html += '<th>Ativo</th>';
+        html += '</tr></thead><tbody>';
+        
+        // DataTables não precisa que os inputs sejam pré-criados, faremos isso no 'createdRow'
+        rows.forEach(r => {
+             // Apenas adiciona os dados, os inputs serão criados pelo DataTables
+             html += `<tr data-row="${r.row}">
+                <td>${esc(r.descricao_tasy)}</td>
+                <td>${esc(r.descricao)}</td>
+                <td>${isAtivo(r.ativo) ? 'ATIVO' : 'INATIVO'}</td>
+             </tr>`;
+        });
+
+        html += '</tbody></table>';
+        wrap.innerHTML = html;
+
+        // Inicializa o DataTables
+        $('#equipTable').DataTable({
+            language: { url: "//cdn.datatables.net/plug-ins/2.0.8/i18n/pt-BR.json" },
+            // 'createdRow' transforma o texto em inputs, mantendo a performance
+            createdRow: function(row, data, dataIndex) {
+                const rowData = rows[dataIndex]; // Pega os dados originais
+                $(row).attr('data-row', rowData.row);
+                
+                // Converte células em inputs
+                const tasyCell = $(row).find('td:eq(0)');
+                tasyCell.html(`<input class="form-control form-control-sm" value="${esc(rowData.descricao_tasy)}">`);
+                
+                const descCell = $(row).find('td:eq(1)');
+                descCell.html(`<input class="form-control form-control-sm" value="${esc(rowData.descricao)}">`);
+                
+                const ativoCell = $(row).find('td:eq(2)');
+                const selectedAtivo = isAtivo(rowData.ativo) ? 'selected' : '';
+                const selectedInativo = !isAtivo(rowData.ativo) ? 'selected' : '';
+                ativoCell.html(`<select class="form-select form-select-sm"><option ${selectedAtivo}>ATIVO</option><option ${selectedInativo}>INATIVO</option></select>`);
+            }
+        });
+
+        const summary = document.getElementById('summaryEquip');
+        if (summary) summary.textContent = `Linhas: ${rows.length} (Equipe: ${teamEquip})`;
+    }
+    function collectEquip() {
+        const out = [];
+        // Correção: Usa a API do DataTables para acessar TODAS as linhas, mesmo as ocultas na paginação
+        if ($.fn.DataTable.isDataTable('#equipTable')) {
+            const table = $('#equipTable').DataTable();
+            table.rows().nodes().to$().each(function() {
+                const tr = this; // Elemento DOM da linha (tr)
+                const row = Number($(tr).attr('data-row'));
+                const inputs = $(tr).find('input');
+                const select = $(tr).find('select');
+                
+                out.push({
+                    row: row,
+                    descricao_tasy: inputs.eq(0).val() || '',
+                    descricao:      inputs.eq(1).val() || '',
+                    ativo:          select.val() || 'INATIVO'
+                });
+            });
+        } else {
+            // Fallback caso a tabela não tenha inicializado o DataTables
+            document.querySelectorAll('#equipResult tbody tr').forEach(tr => {
+                const row = Number(tr.getAttribute('data-row'));
+                const tds = tr.querySelectorAll('td');
+                out.push({
+                    row,
+                    descricao_tasy: tds[0].querySelector('input').value || '',
+                    descricao:      tds[1].querySelector('input').value || '',
+                    ativo:          tds[2].querySelector('select').value || 'INATIVO'
+                });
+            });
+        }
+        return out;
+    }
+    function saveEquip() {
+        const rows = collectEquip();
+        if (!rows.length) { showToast('Nada para salvar.', false); return; }
+
+        showLoadingModal("Salvando Equipamentos...");
+        google.script.run
+            .withSuccessHandler(res => {
+                hideLoadingModal();
+                showToast(`Equipamentos salvos (${res.updated} linhas).`, true);
+                loadEquip();
+            })
+            .withFailureHandler(err => {
+                hideLoadingModal();
+                showToast('Erro ao salvar: ' + err.message, false);
+            })
+            .updateCatalogNamesStatus(rows);
+    }
+
+    function addEquipLine() {
+        showLoadingModal("Adicionando linha...");
+        google.script.run
+            .withSuccessHandler(() => {
+                hideLoadingModal();
+                loadEquip();
+            })
+            .withFailureHandler(err => {
+                hideLoadingModal();
+                showToast('Erro ao adicionar: ' + err.message, false);
+            })
+            .addEquipRow(teamEquip);
+    }
+</script>

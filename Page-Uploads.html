@@ -184,3 +184,330 @@
   @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
   .border-dashed { border-style: dashed !important; }
 </style>
+
+<script>
+  // 1. Inicialização da Página de Uploads
+  function initUploadsPage() {
+    console.log("Inicializando Página de Uploads...");
+    loadUploadHistory();
+    const dateInput = document.getElementById('uploadDateInput');
+    if (dateInput) dateInput.value = ''; 
+  }
+
+  // 2. Carrega Dados do Dashboard
+  function loadUploadHistory() {
+    showLoadingModal("Carregando...", "Buscando histórico de uploads.");
+    google.script.run
+      .withSuccessHandler(data => {
+        hideLoadingModal();
+        renderUploadDashboard(data);
+      })
+      .withFailureHandler(err => {
+        hideLoadingModal();
+        console.error("Erro histórico uploads:", err);
+      })
+      .getUploadDashboardData();
+  }
+
+  // Função para renderizar o Dashboard de Uploads
+  function renderUploadDashboard(data) {
+    const tbody = document.getElementById('uploadsHistoryBody');
+    if (!data || data.error) {
+        if(tbody) tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger py-4">Erro ao carregar dados: ${data ? data.error : 'Sem resposta'}</td></tr>`;
+        return;
+    }
+
+    const updateEng = document.getElementById('update-eng');
+    const badgeEng = document.getElementById('badge-eng');
+    const cardEng = document.getElementById('card-eng');
+
+    if (data.eng && data.eng.last) {
+      if(badgeEng) {
+          badgeEng.textContent = "Atualizado";
+          badgeEng.className = "badge bg-success status-badge";
+      }
+      if(cardEng) cardEng.classList.add('success');
+      if(updateEng) updateEng.textContent = formatTime(data.eng.last) + ' por ' + (data.eng.user ? data.eng.user.split('@')[0] : '?');
+    } else {
+      if(updateEng) updateEng.textContent = "Nenhum envio registrado";
+    }
+
+    const updateSup = document.getElementById('update-sup');
+    const badgeSup = document.getElementById('badge-sup');
+    const cardSup = document.getElementById('card-sup');
+
+    if (data.sup && data.sup.last) {
+      if(badgeSup) {
+          badgeSup.textContent = "Atualizado";
+          badgeSup.className = "badge bg-success status-badge";
+      }
+      if(cardSup) cardSup.classList.add('success');
+      if(updateSup) updateSup.textContent = formatTime(data.sup.last) + ' por ' + (data.sup.user ? data.sup.user.split('@')[0] : '?');
+    } else {
+      if(updateSup) updateSup.textContent = "Nenhum envio registrado";
+    }
+
+    if (tbody) {
+        tbody.innerHTML = '';
+        if (data.history && data.history.length > 0) {
+            data.history.forEach(log => {
+                const tr = document.createElement('tr');
+                const badgeType = log.type === 'Engenharia' 
+                    ? 'bg-primary-subtle text-primary border border-primary-subtle' 
+                    : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+
+                let displayDate = log.timestamp;
+                if (log.timestamp && log.timestamp.indexOf('T') > -1) {
+                     displayDate = formatTime(log.timestamp);
+                }
+
+                tr.innerHTML = `
+                    <td class="small">${displayDate}</td>
+                    <td><span class="badge ${badgeType}">${log.type}</span></td>
+                    <td class="text-truncate" style="max-width: 200px;" title="${esc(log.filename)}">
+                        <span class="material-symbols-outlined align-middle fs-6 text-muted me-1">description</span>
+                        ${esc(log.filename)}
+                    </td>
+                    <td><small class="text-muted">${esc(log.user)}</small></td>
+                    <td><span class="badge bg-success"><i class="small">OK</i></span></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        } else {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4"><span class="material-symbols-outlined fs-2 d-block mb-2">history_toggle_off</span>Nenhum histórico de envio encontrado.</td></tr>';
+        }
+    }
+  }
+
+  function formatTime(isoStr) {
+    if (!isoStr) return '--';
+    if (String(isoStr).indexOf('/') > -1) return isoStr;
+    try {
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return isoStr;
+      return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
+    } catch(e) { return isoStr; }
+  }
+
+  window.handleFileSelect = function(type, input) {
+    const cardId = type === 'eng' ? 'card-eng' : 'card-sup';
+    const btnId = type === 'eng' ? 'btnEng' : 'btnSup';
+    const card = document.getElementById(cardId);
+    const btn = document.getElementById(btnId);
+    const filenameDiv = card.querySelector('.filename');
+    
+    if (input.files && input.files.length > 0) {
+      const fileName = input.files[0].name;
+      filenameDiv.textContent = fileName;
+      filenameDiv.classList.add('text-primary');
+      btn.disabled = false;
+    } else {
+      filenameDiv.textContent = 'Clique para selecionar';
+      filenameDiv.classList.remove('text-primary');
+      btn.disabled = true;
+    }
+  };
+
+  // Helper to parse file using SheetJS (xlsx)
+  async function parseExcelFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, {type: 'array', cellDates: true});
+          const sheetName = workbook.SheetNames[0];
+          const sheet = workbook.Sheets[sheetName];
+          
+          // Get display values (formatted strings)
+          const displayRows = XLSX.utils.sheet_to_json(sheet, {header: 1, raw: false});
+          
+          // Get raw values to extract dates properly
+          const rawRows = XLSX.utils.sheet_to_json(sheet, {header: 1, raw: true});
+          
+          // We need to find the Data column to get rawDates
+          const header = displayRows[0] || [];
+          let dateColIndex = header.findIndex(h => h && h.trim().toLowerCase().includes('data'));
+          if (dateColIndex === -1) dateColIndex = header.findIndex(h => h && h.trim().toLowerCase().includes('agenda'));
+          
+          let rawDates = [];
+          if (dateColIndex > -1) {
+            rawDates = rawRows.map(row => row[dateColIndex]);
+          }
+          
+          resolve({ displayRows, rawDates });
+        } catch (err) {
+          reject(err);
+        }
+      };
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  // 4. Processamento do Upload (Com SheetJS)
+  window.processarUpload = async function(type) {
+    const inputId = type === 'eng' ? 'fileEng' : 'fileSup';
+    const fileInput = document.getElementById(inputId);
+    const file = fileInput.files[0];
+    
+    if(!file) {
+      showToast("Nenhum arquivo selecionado!", false);
+      return;
+    }
+
+    const dateInput = document.getElementById('uploadDateInput');
+    let dateStr = null; 
+    if (dateInput && dateInput.value) {
+        const [y, m, d] = dateInput.value.split('-');
+        dateStr = `${d}/${m}/${y}`;
+    }
+
+    showLoadingModal("Processando localmente...", `Analisando ${file.name}`);
+
+    try {
+      const { displayRows, rawDates } = await parseExcelFile(file);
+      
+      const backendFunc = type === 'eng' ? 'processUploadedDataDirect' : 'processSuppliesDataDirect';
+      
+      const msgLabel = document.getElementById('loadingModalMessage');
+      if(msgLabel) msgLabel.textContent = `Enviando dados para o servidor...`;
+
+      google.script.run
+        .withSuccessHandler(res => {
+          hideLoadingModal();
+          if (res.meta && res.meta.upsert) {
+             const inserted = res.meta.upsert.inserted || 0;
+             const updated = res.meta.upsert.updated || 0;
+             showToast(`Sucesso! ${inserted} inseridos, ${updated} atualizados.`, true);
+          } else if (res.message) {
+             showToast(res.message, true);
+          } else {
+             showToast("Arquivo processado com sucesso!", true);
+          }
+          fileInput.value = '';
+          loadUploadHistory(); 
+        })
+        .withFailureHandler(err => {
+          hideLoadingModal();
+          showToast("Erro no servidor: " + err.message, false);
+        })
+        [backendFunc](displayRows, rawDates, file.name, dateStr);
+
+    } catch (e) {
+      hideLoadingModal();
+      showToast("Erro no processador: " + e.message, false);
+    }
+  };
+
+  let batchModalInstance = null;
+
+  window.openBatchModal = function() {
+    const el = document.getElementById('batchUploadModal');
+    if(!el) {
+        showToast("Erro interno: Modal não encontrado.", false);
+        return;
+    }
+    const container = document.getElementById('batchRowsContainer');
+    container.innerHTML = '';
+    window.addBatchRow();
+    batchModalInstance = new bootstrap.Modal(el);
+    batchModalInstance.show();
+  };
+
+  window.addBatchRow = function() {
+    const container = document.getElementById('batchRowsContainer');
+    if(!container) return;
+    const div = document.createElement('div');
+    div.className = 'batch-row card p-3 border-0 shadow-sm animate__animated animate__fadeIn';
+    div.innerHTML = `
+      <div class="row g-2 align-items-center">
+        <div class="col-md-4">
+          <label class="form-label small fw-bold text-muted mb-1">Data de Referência</label>
+          <input type="date" class="form-control batch-date">
+        </div>
+        <div class="col-md-7">
+          <label class="form-label small fw-bold text-muted mb-1">Arquivo (.xls, .xlsx)</label>
+          <input type="file" class="form-control batch-file" accept=".xls,.xlsx">
+        </div>
+        <div class="col-md-1 text-end">
+          <label class="d-block mb-1">&nbsp;</label>
+          <button class="btn btn-outline-danger btn-sm border-0" onclick="this.closest('.batch-row').remove()" title="Remover linha">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      </div>
+    `;
+    container.appendChild(div);
+  };
+
+  window.processBatchQueue = async function() {
+    const rows = document.querySelectorAll('.batch-row');
+    const queue = [];
+    let hasError = false;
+
+    rows.forEach((row) => {
+      const dateInp = row.querySelector('.batch-date');
+      const fileInp = row.querySelector('.batch-file');
+      
+      if (!dateInp.value || !fileInp.files[0]) {
+        row.classList.add('border', 'border-danger');
+        hasError = true;
+      } else {
+        row.classList.remove('border', 'border-danger');
+        const [y, m, d] = dateInp.value.split('-');
+        const dateStr = `${d}/${m}/${y}`;
+        queue.push({
+          date: dateStr,
+          file: fileInp.files[0]
+        });
+      }
+    });
+
+    if (hasError) {
+      showToast("Preencha data e arquivo em todas as linhas.", false);
+      return;
+    }
+    if (queue.length === 0) {
+      showToast("Adicione pelo menos um arquivo.", false);
+      return;
+    }
+
+    if (batchModalInstance) batchModalInstance.hide();
+    showLoadingModal("Processando Fila...", "Iniciando upload de " + queue.length + " arquivos.");
+
+    let successCount = 0;
+    for (const [index, item] of queue.entries()) {
+      const msgLabel = document.getElementById('loadingModalMessage');
+      if(msgLabel) msgLabel.textContent = `Processando ${index + 1} de ${queue.length}: ${item.file.name} (${item.date})`;
+
+      try {
+        const { displayRows, rawDates } = await parseExcelFile(item.file);
+        
+        await new Promise((resolve, reject) => {
+          google.script.run
+            .withSuccessHandler((res) => {
+              successCount++;
+              resolve();
+            })
+            .withFailureHandler((err) => {
+              showToast(`Erro em ${item.file.name}: ${err.message}`, false);
+              resolve();
+            })
+            .processSuppliesDataDirect(displayRows, rawDates, item.file.name, item.date);
+        });
+
+      } catch (e) {
+        showToast(`Erro local em ${item.file.name}: ${e.message}`, false);
+      }
+    }
+
+    hideLoadingModal();
+    if (successCount > 0) {
+        showToast(`Concluído! ${successCount} de ${queue.length} arquivos enviados.`, true);
+        loadUploadHistory();
+    } else {
+        showToast("Falha no processamento da fila.", false);
+    }
+  };
+</script>

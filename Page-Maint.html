@@ -154,6 +154,34 @@
     let maintAutoSaveTimer = null;
     let isMaintSaving = false;
 
+    function loadMaint() {
+        showLoadingModal("Carregando Catálogo...");
+        google.script.run
+            .withSuccessHandler(res => {
+                hideLoadingModal();
+                catalogAllRows = (res && res.rows) ? res.rows : [];
+                catalogSheetUrl = (res && res.url) ? res.url : '';
+                renderMaintTeamOptions();
+                renderMaintTable();
+            })
+            .withFailureHandler(err => {
+                hideLoadingModal();
+                showToast('Erro ao carregar catálogo: ' + err.message, false);
+            })
+            .getCatalogForUi();
+    }
+
+    function renderMaintTeamOptions() {
+        const sel = document.getElementById('maintTeamFilter');
+        if(!sel) return;
+        const teams = Array.from(new Set(catalogAllRows.map(r => String(r.equipe||'').trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+        if (!teams.includes(teamMaint) && teams.length) teamMaint = teams.includes('ENGENHARIA CLÍNICA') ? 'ENGENHARIA CLÍNICA' : teams[0];
+        sel.innerHTML = teams.map(t => `<option ${t===teamMaint?'selected':''}>${esc(t)}</option>`).join('');
+        sel.onchange = () => { teamMaint = sel.value; renderMaintTable(); };
+        const link = document.getElementById('openSheetLink2');
+        if(link) link.href = catalogSheetUrl || '#';
+    }
+
     // Inicializa o menu de cores flutuante
     function initGlobalColorMenu() {
         const palette = Object.keys(COLOR_NAMES);
