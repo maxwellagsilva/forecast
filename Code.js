@@ -1787,8 +1787,33 @@ function getRowsFromSnapshot_(snapSheet, date, options) {
   var strictMode = !!options.strict; // false por padrão
 
   var catalog = getCatalog_({ allowCreate: false }); // só leitura
-  var snap = snapSheet.getDataRange().getValues();
-  var header = snap[0];
+  var lastRow = snapSheet.getLastRow();
+  if (lastRow < 2) return [];
+
+  // 1. Lê apenas a coluna 'Data' para encontrar os índices do bloco da data correspondente (Performance)
+  var datesColumn = snapSheet.getRange(1, 1, lastRow, 1).getValues();
+  var startRow = -1;
+  var endRow = -1;
+  var target = date;
+
+  for (var i = 1; i < datesColumn.length; i++) {
+    if (toDisplayDate_(datesColumn[i][0]) === target) {
+      if (startRow === -1) {
+        startRow = i + 1; // 1-based
+      }
+      endRow = i + 1;
+    }
+  }
+
+  if (startRow === -1) return []; // Nenhuma linha correspondente encontrada
+
+  // 2. Lê apenas as linhas correspondentes da planilha em lote
+  var numRows = endRow - startRow + 1;
+  var numCols = snapSheet.getLastColumn();
+  var header = snapSheet.getRange(1, 1, 1, numCols).getValues()[0];
+  var rowsData = snapSheet.getRange(startRow, 1, numRows, numCols).getValues();
+
+  var snap = [header].concat(rowsData);
   var col = {
     Data: header.indexOf("Data"),
     SnapshotAt: header.indexOf("SnapshotAt"),
@@ -1802,7 +1827,6 @@ function getRowsFromSnapshot_(snapSheet, date, options) {
     Observacao: header.indexOf("Observacao")
   };
 
-  var target = date;
   var rows = [];
   for (var i = 1; i < snap.length; i++) {
     var r = snap[i];
@@ -1813,9 +1837,8 @@ function getRowsFromSnapshot_(snapSheet, date, options) {
     
     if (!rec) {
       if (strictMode) {
-        continue; // No modo estrito, ignora se não estiver no catálogo
+        continue;
       } else {
-        // No modo não estrito, o comportamento original era ignorar. Mantemos isso.
         continue;
       }
     }
@@ -2218,28 +2241,30 @@ function createOneDaySnapshot_(snapSheet, dbSheet, ddmmyyyy) {
 function archiveDayInDb_(dbSheet, ddmmyyyy) {
   // Esta função é chamada por finalizeDate() que já possui um lock.
 
-  // Princípio 1: Refatorado para não usar setValue em loop
+  // Operação em lote: remove fisicamente as linhas para manter o banco leve
   var all = dbSheet.getDataRange().getValues();
   var header = all[0];
   var col = {
-    DataKey: header.indexOf("DataKey"),
-    Active: header.indexOf("Active")
+    DataKey: header.indexOf("DataKey")
   };
   var dKey = dateKey_(ddmmyyyy);
+  var rowsToKeep = [header];
   var changesMade = false;
 
-  // Princípio 1: Operação em memória
+  // Filtra as linhas na memória
   for (var i = 1; i < all.length; i++) {
     var key = toKeyString_(all[i][col.DataKey]);
-    if (key === dKey && !isFalse_(all[i][col.Active])) {
-      all[i][col.Active] = "FALSE"; // Modifica o array
+    if (key === dKey) {
       changesMade = true;
+    } else {
+      rowsToKeep.push(all[i]);
     }
   }
 
-  // Princípio 1: Escrita em lote (se necessário)
+  // Escrita em lote se houverem alterações
   if (changesMade) {
-    dbSheet.getRange(1, 1, all.length, all[0].length).setValues(all);
+    dbSheet.clearContents();
+    dbSheet.getRange(1, 1, rowsToKeep.length, header.length).setValues(rowsToKeep);
 
     CacheService.getScriptCache().remove('ACTIVE_DATES_LIST');
   }
@@ -5982,27 +6007,26 @@ function deleteDateFromDb(dateStr) {
     var data = sheet.getDataRange().getValues();
     var header = data[0];
     var col = {
-      DataKey: header.indexOf("DataKey"),
-      Active: header.indexOf("Active")
+      DataKey: header.indexOf("DataKey")
     };
     
     var targetKey = dateKey_(dateStr);
+    var rowsToKeep = [header];
     var changes = 0;
 
-    // Varre e desativa
+    // Varre e filtra (remove fisicamente)
     for (var i = 1; i < data.length; i++) {
       if (toKeyString_(data[i][col.DataKey]) === targetKey) {
-        // Só conta se estava ativo antes
-        if (isTrue_(data[i][col.Active])) {
-          data[i][col.Active] = "FALSE"; 
-          changes++;
-        }
+        changes++;
+      } else {
+        rowsToKeep.push(data[i]);
       }
     }
 
     // Grava se houve mudança
     if (changes > 0) {
-      sheet.getRange(1, 1, data.length, data[0].length).setValues(data);
+      sheet.clearContents();
+      sheet.getRange(1, 1, rowsToKeep.length, header.length).setValues(rowsToKeep);
       // Limpa o cache para atualizar a lista de datas no front
       CacheService.getScriptCache().remove('ACTIVE_DATES_LIST');
     }
