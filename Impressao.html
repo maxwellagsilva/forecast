@@ -1,0 +1,813 @@
+<!--Impressao.html-->
+
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <title><?= title ?></title>
+  <style>
+    /* ==================== RESET & GERAL ==================== */
+    * { 
+      box-sizing: border-box; 
+      margin: 0; 
+      padding: 0; 
+      -webkit-print-color-adjust: exact; 
+      print-color-adjust: exact; 
+    }
+    
+    body { 
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+      font-size: 9pt; 
+      color: #333; 
+      background: #fff; 
+      line-height: 1.3; 
+    }
+
+    /* ==================== CONFIGURAÇÃO DE PÁGINAS ==================== */
+    @page { 
+      size: A4 portrait; 
+      margin: 10mm 12mm; 
+    }
+    
+    @page landscape-page { 
+      size: A4 landscape; 
+      margin: 5mm; 
+    }
+
+    .page-break { 
+      page-break-before: always; 
+      break-before: always; 
+      display: block; 
+      height: 0; 
+    }
+
+    .landscape-page { 
+      page: landscape-page; 
+      page-break-before: always; 
+      break-before: always; 
+      width: 100%;
+    }
+
+    /* ==================== CABEÇALHO ==================== */
+    .report-header {
+      border-bottom: 3px solid #0078D4;
+      padding-bottom: 12px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center; 
+    }
+
+    .report-title { 
+      font-size: 18pt; 
+      font-weight: 800; 
+      color: #0078D4; 
+      text-transform: uppercase; 
+      letter-spacing: 0.5px; 
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .report-subtitle {
+      font-size: 11pt;
+      color: #666;
+      font-weight: 600;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+
+    .report-date { 
+      font-size: 14pt; 
+      font-weight: 700; 
+      color: #333; 
+      line-height: 1;
+      margin-top: 2px;
+    }
+    
+    .report-meta {
+      font-size: 8.5pt;
+      color: #999;
+      text-align: right;
+      margin-top: 4px;
+    }
+
+    .header-logo { 
+      height: 60px; 
+      width: auto;
+      margin-bottom: 5px; 
+      display: block;
+      margin-left: auto;
+    }
+
+    /* ==================== KPI CARDS ==================== */
+    .kpi-container {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 25px;
+    }
+
+    .kpi-card {
+      flex: 1;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      padding: 15px;
+      background: #f8f9fa;
+      text-align: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+    }
+
+    .kpi-value {
+      display: block;
+      font-size: 24pt;
+      font-weight: 800;
+      color: #333;
+      line-height: 1;
+      margin-bottom: 5px;
+    }
+
+    .kpi-label {
+      font-size: 9pt;
+      color: #666;
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    /* ==================== SEÇÕES ==================== */
+    .section-header {
+      background-color: #f0f0f0;
+      color: #333;
+      font-size: 10pt;
+      font-weight: 700;
+      padding: 6px 10px;
+      margin-bottom: 10px;
+      border-left: 5px solid #666;
+      text-transform: uppercase;
+      margin-top: 20px;
+    }
+    
+    .sec-supr { border-left-color: #ffc107; background: #fffbe6; color: #b78a04; }
+    .sec-cme { border-left-color: #0dcaf0; background: #e0f7fa; color: #055160; }
+    .sec-eng { border-left-color: #0078D4; background: #e3f2fd; color: #005a9e; }
+    .sec-notes { border-left-color: #6c757d; background: #e9ecef; color: #495057; }
+    .sec-agend { border-left-color: #6610f2; background: #f3e5f5; color: #520dc2; }
+    .sec-cc { border-left-color: #198754; background: #e8f5e9; color: #0f5132; }
+
+    .note-box {
+      padding: 12px;
+      border: 1px solid #eee;
+      border-radius: 4px;
+      background: #fff;
+      font-size: 9.5pt;
+      line-height: 1.5;
+      margin-bottom: 15px;
+    }
+
+    /* Tabelas */
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8.5pt;
+      margin-bottom: 15px;
+    }
+
+    .data-table th {
+      background-color: #f1f1f1;
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 2px solid #ccc;
+      font-weight: 700;
+      color: #444;
+    }
+
+    .data-table td {
+      border-bottom: 1px solid #eee;
+      padding: 6px 8px;
+      vertical-align: top;
+    }
+
+    .data-table tr:nth-child(even) { background-color: #f9f9f9; }
+
+    /* Pills/Badges */
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 12px;
+      font-size: 7.5pt; font-weight: 700; margin-right: 4px; margin-bottom: 2px;
+      border: 1px solid transparent;
+    }
+    .pill-danger { background: #ffe6e6; color: #dc3545; border-color: #f5c6cb; }
+    .pill-warning { background: #fff3cd; color: #856404; border-color: #ffeeba; }
+    .pill-info { background: #cff4fc; color: #055160; border-color: #b6effb; }
+    .pill-success { background: #d1e7dd; color: #0f5132; border-color: #badbcc; }
+    .pill-purple { background: #e0cffc; color: #4a148c; border-color: #d1c4e9; }
+    .pill-dark { background: #e2e3e5; color: #383d41; border-color: #d6d8db; }
+    
+    .pill-robotica { background: #f3e5f5; color: #4a148c; border-color: #d1c4e9; }
+    .pill-hibrida { background: #e0f2f1; color: #00695c; border-color: #80cbc4; }
+    
+    /* Estilos Específicos para Suprimentos no PDF */
+    .pill-transplante { 
+        background: #f3e5f5 !important; color: #4a148c !important; border-color: #d1c4e9 !important; 
+    }
+    .pill-cardio { 
+        background: #f8d7da !important; color: #721c24 !important; border-color: #f5c6cb !important; font-weight: 800 !important;
+    }
+    .pill-dark {
+        background: #343a40 !important; color: #fff !important;
+    }
+    /* ==================== EQUIPAMENTOS ==================== */
+    .equipment-section { column-count: 3; column-gap: 8px; width: 100%; }
+    .equipment-card {
+      break-inside: avoid; page-break-inside: avoid; display: inline-block;
+      width: 100%; margin-bottom: 6px; background: #fff;
+      border: 1px solid #ddd; border-radius: 4px; padding: 5px;
+      box-shadow: 1px 1px 3px rgba(0,0,0,0.05); border-left: 4px solid #ccc; 
+    }
+    .equipment-card.critical { border-left-color: #dc3545; background-color: #fff5f5; }
+    .equipment-card.special { border-left-color: #6f42c1; background-color: #f3e5f5; }
+    .equipment-card.warning { border-left-color: #ffc107; background-color: #fffbf0; }
+    .equipment-card.ok { border-left-color: #28a745; }
+    .equipment-card.neutral { border-left-color: #adb5bd; }
+
+    .eq-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; border-bottom: 1px solid #eee; padding-bottom: 2px; }
+    .eq-name { font-size: 8pt; font-weight: 800; color: #333; text-transform: uppercase; line-height: 1.1; margin-right: 4px; }
+    .eq-info { font-size: 7.5pt; font-weight: 700; color: #555; background: #eee; padding: 1px 4px; border-radius: 3px; white-space: nowrap; }
+    .surgery-item { font-size: 7.5pt; line-height: 1.2; margin-bottom: 1px; color: #444; padding-left: 2px; }
+    .surgery-time { font-weight: 700; color: #0078D4; margin-right: 3px; }
+
+    /* ==================== GANTT/USO ==================== */
+    .usage-wrap { display: inline-block; width: 100%; page-break-inside: avoid; break-inside: avoid; }
+    .usage-table { width: 100%; font-size: 6.5pt; border-collapse: collapse; page-break-inside: avoid; }
+    .usage-table tr { page-break-inside: avoid; break-inside: avoid; }
+    .usage-table th { background: #0078D4; color: white; padding: 3px 2px; text-align: center; border: 1px solid #005a9e; }
+    .usage-table td { border: 1px solid #ccc; text-align: center; padding: 2px 2px; vertical-align: middle; }
+    .usage-table .left { text-align: left; padding-left: 4px; font-weight: 600; }
+    .usage-table .strong { font-weight: 700; background: #f0f0f0; }
+
+    .critical-footer-box {
+      margin-top: 15px; border: 1px solid #dc3545; background: #fff5f5; padding: 10px; border-radius: 4px; break-inside: avoid;
+    }
+    
+    .period-block { margin-bottom: 8px; border-bottom: 1px dashed #dc3545; padding-bottom: 5px; }
+    .period-block:last-child { border-bottom: none; }
+    .period-header { font-weight: 700; font-size: 8pt; color: #dc3545; margin-bottom: 3px; text-transform: uppercase; }
+    .eq-badge { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 7.5pt; margin-right: 4px; margin-bottom: 2px; border: 1px solid; }
+    .eq-badge.critical { background: #ffe6e6; border-color: #dc3545; color: #721c24; }
+    .eq-badge.warning { background: #fff3cd; border-color: #ffc107; color: #856404; }
+    .eq-badge.ok { background: #d1e7dd; border-color: #198754; color: #0f5132; }
+
+  </style>
+</head>
+<body>
+
+  <div class="report-header">
+    <div>
+      <div class="report-subtitle">Planejamento Integrado</div>
+      <div class="report-title">Forecast Cirúrgico</div>
+      <div class="report-date"><?= date ?></div>
+    </div>
+    <div>
+      <img src="https://lh3.googleusercontent.com/d/1CKzoB8kPcpwQ2f8X8w-NXpU2Dzd9x76C" class="header-logo" alt="Logo">
+      <div class="report-meta">
+        Gerado: <?= Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM HH:mm') ?>
+      </div>
+    </div>
+  </div>
+
+  <div class="kpi-container">
+    <div class="kpi-card">
+      <span class="kpi-value"><?= uniqueSurgeryCount ?></span>
+      <span class="kpi-label">Cirurgias</span>
+    </div>
+    <div class="kpi-card" style="border-bottom: 4px solid #ffc107;">
+      <span class="kpi-value" style="color: #d39e00;"><?= alertsList.length ?></span>
+      <span class="kpi-label">Alertas / Pend.</span>
+    </div>
+    <div class="kpi-card" style="border-bottom: 4px solid #0dcaf0;">
+      <span class="kpi-value" style="color: #055160;"><?= cmeList.length ?></span>
+      <span class="kpi-label">Itens CME</span>
+    </div>
+  </div>
+  <div style="display: flex; gap: 15px; margin-bottom: 25px;">
+    <div class="kpi-card" style="padding: 10px; background: #fff; border-left: 4px solid #6c757d;">
+      <span class="kpi-value" style="font-size: 16pt;"><?= utiStats.volUntil7 ?></span>
+      <span class="kpi-label" style="font-size: 7.5pt;">Até 07:00</span>
+    </div>
+    <div class="kpi-card" style="padding: 10px; background: #fff; border-left: 4px solid #0d6efd;">
+      <span class="kpi-value" style="font-size: 16pt;"><?= utiStats.volUntil959Filtered ?></span>
+      <span class="kpi-label" style="font-size: 7.5pt;">Até 09:59</span>
+    </div>
+  </div>
+  <? 
+      var countRobotica = 0;
+      var countHibrida = 0;
+      var countLatex = 0;
+      
+      for (var i = 0; i < alertsList.length; i++) {
+        var flags = alertsList[i].flags;
+        for (var j = 0; j < flags.length; j++) {
+           var flagText = (flags[j].text || "").toLowerCase();
+           if (flagText.indexOf('robótica') > -1 || flagText.indexOf('robotica') > -1) countRobotica++;
+           if (flagText.indexOf('híbrida') > -1 || flagText.indexOf('hibrida') > -1) countHibrida++;
+           if (flagText.indexOf('látex') > -1 || flagText.indexOf('latex') > -1) countLatex++;
+        }
+      }
+  ?>
+
+  <? if (countRobotica > 0 || countHibrida > 0 || countLatex > 0) { ?>
+      <div style="display: flex; gap: 10px; margin-bottom: 20px; justify-content: center; flex-wrap: wrap;">
+          <? if (countRobotica > 0) { ?>
+             <div style="background: #f3e5f5; color: #4a148c; border: 1px solid #d1c4e9; padding: 6px 12px; border-radius: 6px; font-weight: bold; font-size: 10pt; display: flex; align-items: center;">
+                <svg style="width:16px;height:16px;fill:currentColor;margin-right:5px;" viewBox="0 0 24 24"><path d="M12,2A2,2 0 0,1 14,4C14,4.74 13.6,5.39 13,5.73V7H11V5.73C10.4,5.39 10,4.74 10,4A2,2 0 0,1 12,2M7.5,13A2.5,2.5 0 0,0 5,15.5A2.5,2.5 0 0,0 7.5,18A2.5,2.5 0 0,0 10,15.5A2.5,2.5 0 0,0 7.5,13M16.5,13A2.5,2.5 0 0,0 14,15.5A2.5,2.5 0 0,0 16.5,18A2.5,2.5 0 0,0 19,15.5A2.5,2.5 0 0,0 16.5,13M12,8A6,6 0 0,0 6,14V18H18V14A6,6 0 0,0 12,8Z" /></svg>
+                <?= countRobotica ?> Robótica(s)
+             </div>
+          <? } ?>
+          <? if (countHibrida > 0) { ?>
+             <div style="background: #e0f2f1; color: #00695c; border: 1px solid #80cbc4; padding: 6px 12px; border-radius: 6px; font-weight: bold; font-size: 10pt; display: flex; align-items: center;">
+                <svg style="width:16px;height:16px;fill:currentColor;margin-right:5px;" viewBox="0 0 24 24"><path d="M21,11H17.72L16.22,5.27L11.5,18.73L9.5,11H2V13H8L10.5,5.27L15.22,18.73L17.22,13H22V11Z" /></svg>
+                <?= countHibrida ?> Sala Híbrida
+             </div>
+          <? } ?>
+          <? if (countLatex > 0) { ?>
+             <div style="background: #ffe6e6; color: #dc3545; border: 1px solid #f5c6cb; padding: 6px 12px; border-radius: 6px; font-weight: bold; font-size: 10pt; display: flex; align-items: center;">
+                <svg style="width:16px;height:16px;fill:currentColor;margin-right:5px;" viewBox="0 0 24 24"><path d="M12,2L1,21H23M12,6L19.53,19H4.47M11,10V14H13V10M11,16V18H13V16" /></svg>
+                <?= countLatex ?> LÁTEX
+             </div>
+          <? } ?>
+      </div>
+  <? } ?>
+
+  <? if (generalNoteHtml) { ?>
+    <div class="section-header sec-notes">Observações Gerais</div>
+    <div class="note-box" style="background-color: #fff;">
+      <?!= generalNoteHtml ?>
+    </div>
+  <? } ?>
+
+  <? if (dayNoteHtml) { ?>
+    <div class="section-header sec-notes">Avisos do Dia</div>
+    <div class="note-box" style="background-color: #fff3cd; border-color: #ffeeba;">
+      <?!= dayNoteHtml ?>
+    </div>
+  <? } ?>
+
+  <? if (alertsList.length > 0) { ?>
+    <div class="section-header sec-supr">⚠️ Pendências e Necessidades Especiais</div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th width="8%">Hora</th>
+          <th width="8%">Sala</th>
+          <th width="25%">Paciente</th>
+          <th width="20%">Cirurgião</th>
+          <th width="39%">Solicitações</th>
+        </tr>
+      </thead>
+      <tbody>
+        <? for (var i = 0; i < alertsList.length; i++) { var item = alertsList[i]; ?>
+        <tr>
+          <td><strong><?= item.hora ?></strong></td>
+          <td><?= item.sala ?></td>
+          <td><?= item.paciente ?></td>
+          <td><?= item.cirurgiao ?></td>
+          <td>
+            <? for (var j = 0; j < item.flags.length; j++) { var f = item.flags[j]; ?>
+              <span class="pill pill-<?= f.type ?>"><?= f.text ?></span>
+            <? } ?>
+          </td>
+        </tr>
+        <? } ?>
+      </tbody>
+    </table>
+  <? } else { ?>
+    <div style="padding: 15px; text-align: center; color: #999; border: 1px dashed #ccc; margin-top: 10px;">
+      Nenhuma pendência crítica ou solicitação especial registrada para este dia.
+    </div>
+  <? } ?>
+
+  
+
+  <? if (cmeList.length > 0) { ?>
+    <? if (!cmeEquipmentHtml || cmeEquipmentHtml.indexOf('Nenhum equipamento') !== -1) { ?>
+        <div class="page-break"></div>
+    <? } else { ?>
+        <div style="margin-top: 20px;"></div>
+    <? } ?>
+
+    <? if (!cmeEquipmentHtml || cmeEquipmentHtml.indexOf('Nenhum equipamento') !== -1) { ?>
+    <div class="report-header">
+      <div>
+         <div class="report-subtitle">Planejamento Integrado</div>
+         <div class="report-title" style="color: #0dcaf0;">Solicitações CME / OPME</div>
+         <div class="report-date"><?= date ?></div>
+      </div>
+      <div>
+         <img src="https://lh3.googleusercontent.com/d/1CKzoB8kPcpwQ2f8X8w-NXpU2Dzd9x76C" class="header-logo" alt="Logo">
+      </div>
+    </div>
+    <? } else { ?>
+        <div class="section-header sec-cme">Itens Adicionais / Checklist</div>
+    <? } ?>
+
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th width="10%">Hora</th>
+          <th width="10%">Sala</th>
+          <th width="20%">Cirurgião</th>
+          <th width="60%">Materiais Solicitados (Checklist)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <? for (var i = 0; i < cmeList.length; i++) { var item = cmeList[i]; ?>
+        <tr>
+          <td><strong><?= item.hora ?></strong></td>
+          <td><?= item.sala ?></td>
+          <td><?= item.cirurgiao ?></td>
+          <td>
+            <? for (var j = 0; j < item.items.length; j++) { ?>
+              <span class="pill pill-info"><?= item.items[j] ?></span>
+            <? } ?>
+          </td>
+        </tr>
+        <? } ?>
+      </tbody>
+    </table>
+  <? } ?>
+
+  <div class="page-break"></div>
+  <div class="report-header">
+      <div>
+         <div class="report-subtitle">Planejamento Integrado</div>
+         <div class="report-title">Engenharia Clínica</div>
+         <div class="report-date"><?= date ?></div>
+      </div>
+      <div>
+         <img src="https://lh3.googleusercontent.com/d/1CKzoB8kPcpwQ2f8X8w-NXpU2Dzd9x76C" class="header-logo" alt="Logo">
+      </div>
+  </div>
+
+  <div class="section-header sec-eng">Alocação de Equipamentos</div>
+  <div class="equipment-section">
+    <?!= compactEquipmentHtml ?>
+  </div>
+
+  <div class="landscape-page">
+    <div class="report-header">
+      <div>
+         <div class="report-subtitle">Planejamento Integrado</div>
+         <div class="report-title">Mapa de Utilização</div>
+         <div class="report-date"><?= date ?></div>
+      </div>
+      <div>
+         <img src="https://lh3.googleusercontent.com/d/1CKzoB8kPcpwQ2f8X8w-NXpU2Dzd9x76C" class="header-logo" alt="Logo">
+      </div>
+    </div>
+    
+    <div class="usage-wrap">
+      <?!= usageHtml ?>
+    </div>
+
+    <? if (criticalFooterHtml) { ?>
+      <div class="critical-footer-box">
+        <div style="font-weight: 800; color: #dc3545; margin-bottom: 5px; text-transform: uppercase; font-size: 9pt;">
+          Déficit de Equipamentos (Uso Simultâneo > Disponibilidade)
+        </div>
+        <?!= criticalFooterHtml ?>
+      </div>
+    <? } ?>
+  </div>
+
+  
+  <? if (cmeEquipmentHtml && cmeEquipmentHtml.indexOf('Nenhum equipamento') === -1) { ?>
+    <div class="page-break"></div>
+    <div class="report-header">
+      <div>
+         <div class="report-subtitle">Planejamento Integrado</div>
+         <div class="report-title" style="color: #0dcaf0;">Central de Material (CME)</div>
+         <div class="report-date"><?= date ?></div>
+      </div>
+      <div>
+         <img src="https://lh3.googleusercontent.com/d/1CKzoB8kPcpwQ2f8X8w-NXpU2Dzd9x76C" class="header-logo" alt="Logo">
+      </div>
+    </div>
+
+    <div class="section-header sec-cme">Escala de Materiais e Equipamentos</div>
+    <div class="equipment-section">
+      <?!= cmeEquipmentHtml ?>
+    </div>
+  <? } ?>
+
+
+  <? if (suppliesList && suppliesList.length > 0) { ?>
+    <div class="page-break"></div>
+    <div class="report-header">
+      <div>
+         <div class="report-subtitle">Planejamento Integrado</div>
+         <div class="report-title" style="color: #b78a04;">Pendências de Suprimentos</div>
+         <div class="report-date"><?= date ?></div>
+      </div>
+      <div>
+         <img src="https://lh3.googleusercontent.com/d/1CKzoB8kPcpwQ2f8X8w-NXpU2Dzd9x76C" class="header-logo" alt="Logo">
+      </div>
+    </div>
+
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th width="8%">Hora</th>
+          <th width="8%">Sala</th>
+          <th width="25%">Paciente</th>
+          <th width="20%">Cirurgião</th>
+          <th width="39%">Itens / Pendências</th>
+        </tr>
+      </thead>
+      <tbody>
+        <? for (var i = 0; i < suppliesList.length; i++) { var item = suppliesList[i]; ?>
+        <tr>
+          <td><strong><?= item.hora ?></strong></td>
+          <td><?= item.sala ?></td>
+          <td><?= item.paciente ?></td>
+          <td><?= item.cirurgiao ?></td>
+          <td>
+            <? for (var j = 0; j < item.flags.length; j++) { var f = item.flags[j]; ?>
+              <span class="pill pill-<?= f.type ?>"><?= f.text ?></span>
+            <? } ?>
+          </td>
+        </tr>
+        <? } ?>
+      </tbody>
+    </table>
+  <? } ?>
+
+  <? 
+      var order = ['AGEND', 'SUPR', 'CME', 'CC', 'ENGC'];
+      
+      // Definição de Cores
+      var colors = {
+        'AGEND': { bg: '#f3e5f5', border: '#6610f2', text: '#520dc2' },
+        'SUPR':  { bg: '#fffbe6', border: '#ffc107', text: '#b78a04' },
+        'CME':   { bg: '#e0f7fa', border: '#0dcaf0', text: '#055160' },
+        'CC':    { bg: '#e8f5e9', border: '#198754', text: '#0f5132' },
+        'ENGC':  { bg: '#e3f2fd', border: '#0078D4', text: '#005a9e' }
+      };
+
+      // Verifica se existe ALGUMA nota geral
+      var hasGeneralSection = false;
+      if (typeof sectorFooters !== 'undefined') {
+        for (var k in sectorFooters) { if (sectorFooters[k].general) hasGeneralSection = true; }
+      }
+
+      // Verifica se existe ALGUMA nota do dia
+      var hasDaySection = false;
+      if (typeof sectorFooters !== 'undefined') {
+        for (var k in sectorFooters) { if (sectorFooters[k].day) hasDaySection = true; }
+      }
+  ?>
+
+  <? if (hasGeneralSection) { ?>
+      <div class="page-break"></div>
+      <div class="report-header">
+        <div>
+           <div class="report-subtitle">Comunicação Intersetorial</div>
+           <div class="report-title" style="color: #333;">Observações Gerais</div>
+           <div class="report-date"><?= date ?></div>
+        </div>
+        <div>
+           <img src="https://lh3.googleusercontent.com/d/1CKzoB8kPcpwQ2f8X8w-NXpU2Dzd9x76C" class="header-logo" alt="Logo">
+        </div>
+      </div>
+
+      <? for (var s = 0; s < order.length; s++) { 
+           var deptCode = order[s];
+           var footer = sectorFooters[deptCode];
+           var style = colors[deptCode] || { bg: '#eee', border: '#333', text: '#333' };
+
+           if (footer && footer.general) { 
+      ?>
+          <div style="margin-bottom: 20px; border: 1px solid #ddd; border-radius: 6px; overflow: hidden; break-inside: avoid;">
+              <div style="background-color: <?= style.bg ?>; padding: 6px 12px; border-bottom: 2px solid <?= style.border ?>; color: <?= style.text ?>; font-weight: 800; font-size: 10pt; text-transform: uppercase;">
+                  <?= footer.title ?>
+              </div>
+              <div style="padding: 12px; background: #fff;">
+                  <div style="font-size: 10pt; color: #333; line-height: 1.4; white-space: pre-wrap;"><?= footer.general ?></div>
+              </div>
+          </div>
+      <?   } 
+         } 
+      ?>
+  <? } ?>
+
+  <? if (hasDaySection) { ?>
+      <div class="page-break"></div>
+      <div class="report-header">
+        <div>
+           <div class="report-subtitle">Ocorrências e Avisos Pontuais</div>
+           <div class="report-title" style="color: #d63384;">Observações do Dia</div>
+           <div class="report-date"><?= date ?></div>
+        </div>
+        <div>
+           <img src="https://lh3.googleusercontent.com/d/1CKzoB8kPcpwQ2f8X8w-NXpU2Dzd9x76C" class="header-logo" alt="Logo">
+        </div>
+      </div>
+
+      <? for (var s = 0; s < order.length; s++) { 
+           var deptCode = order[s];
+           var footer = sectorFooters[deptCode];
+           var style = colors[deptCode] || { bg: '#eee', border: '#333', text: '#333' };
+
+           if (footer && footer.day) { 
+      ?>
+          <div style="margin-bottom: 20px; border: 1px solid #ddd; border-radius: 6px; overflow: hidden; break-inside: avoid;">
+              <div style="background-color: <?= style.bg ?>; padding: 6px 12px; border-bottom: 2px solid <?= style.border ?>; color: <?= style.text ?>; font-weight: 800; font-size: 10pt; text-transform: uppercase;">
+                  <?= footer.title ?>
+              </div>
+              <div style="padding: 12px; background: #fff;">
+                  <div style="font-size: 10pt; color: #333; line-height: 1.4; white-space: pre-wrap; font-style: italic;"><?= footer.day ?></div>
+              </div>
+          </div>
+      <?   } 
+         } 
+      ?>
+  <? } ?>
+
+  <div class="page-break"></div>
+  <div class="report-header">
+      <div>
+         <div class="report-subtitle">Planejamento Integrado</div>
+         <div class="report-title" style="color: #198754;">Centro Cirúrgico - Enfermagem</div>
+         <div class="report-date"><?= date ?></div>
+      </div>
+      <div>
+         <img src="https://lh3.googleusercontent.com/d/1CKzoB8kPcpwQ2f8X8w-NXpU2Dzd9x76C" class="header-logo" alt="Logo">
+      </div>
+  </div>
+
+  <div class="section-header" style="border-left-color: #198754; background: #e8f5e9; color: #0f5132;">
+    Mapa de Volume Cirúrgico
+  </div>
+
+  <div style="display: flex; gap: 20px; margin-bottom: 30px;">
+      <div style="flex: 1; border: 1px solid #ddd; border-radius: 8px; padding: 15px; text-align: center; background: #fff;">
+          <h4 style="margin: 0 0 10px 0; font-size: 10pt; text-transform: uppercase; color: #666;">Volume Manhã</h4>
+          <div style="display: flex; justify-content: space-around;">
+             <div>
+                <span style="font-size: 20pt; font-weight: 800; display: block; line-height: 1;"><?= utiStats.vol8h ?></span>
+                <span style="font-size: 8pt; color: #999;">Até as 08:00</span>
+             </div>
+             <div style="border-left: 1px solid #eee;"></div>
+             <div>
+                <span style="font-size: 20pt; font-weight: 800; display: block; line-height: 1;"><?= utiStats.vol9h ?></span>
+                <span style="font-size: 8pt; color: #999;">Até as 09:00</span>
+             </div>
+          </div>
+      </div>
+
+      <div style="flex: 1; border: 1px solid #ddd; border-radius: 8px; padding: 15px; text-align: center; background: #fff; border-bottom: 4px solid #0dcaf0;">
+          <h4 style="margin: 0 0 10px 0; font-size: 10pt; text-transform: uppercase; color: #055160;">Pacientes Pediátricos</h4>
+          <span style="font-size: 28pt; font-weight: 800; display: block; line-height: 1; color: #055160;">
+              <?= utiStats.totalPed ?>
+          </span>
+          <span style="font-size: 9pt; color: #666;">Crianças e Adolescentes (< 18 anos)</span>
+      </div>
+  </div>
+
+  <div class="section-header" style="border-left-color: #dc3545; background: #fff5f5; color: #842029;">
+    Solicitações de Reserva de UTI
+  </div>
+
+  <table class="data-table" style="margin-top: 10px;">
+    <thead>
+      <tr>
+        <th width="40%">Tipo de UTI</th>
+        <th width="30%" class="center">Quantidade Solicitada</th>
+        <th width="30%">Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>UTI Geral</strong></td>
+        <td style="text-align: center; font-size: 12pt; font-weight: bold;"><?= utiStats.geral ?></td>
+        <td style="color: #999;">A confirmar</td>
+      </tr>
+      <tr>
+        <td><strong>UTI Pediátrica</strong></td>
+        <td style="text-align: center; font-size: 12pt; font-weight: bold;"><?= utiStats.ped ?></td>
+        <td style="color: #999;">A confirmar</td>
+      </tr>
+      <tr>
+        <td><strong>UTI Cardíaca</strong></td>
+        <td style="text-align: center; font-size: 12pt; font-weight: bold;"><?= utiStats.cardio ?></td>
+        <td style="color: #999;">A confirmar</td>
+      </tr>
+      <tr style="background-color: #f8f9fa; border-top: 2px solid #ccc;">
+        <td style="text-align: right; padding-right: 15px;"><strong>TOTAL</strong></td>
+        <td style="text-align: center; font-size: 14pt; font-weight: 800; color: #dc3545;">
+            <?= (utiStats.geral + utiStats.ped + utiStats.cardio) ?>
+        </td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div style="margin-top: 40px; border: 1px dashed #ccc; padding: 15px; border-radius: 4px; background: #fafafa; break-inside: avoid;">
+      <h5 style="margin: 0 0 10px 0; font-size: 9pt; color: #666;">Anotações da Enfermagem / Centro Cirúrgico:</h5>
+      <div style="height: 100px;"></div>
+  </div>
+
+  <? 
+      var diaryItems = [];
+      // Verificação de segurança para evitar o erro "undefined"
+      var sourceData = (typeof consolidatedLineItems !== 'undefined') ? consolidatedLineItems : [];
+
+      for (var i = 0; i < sourceData.length; i++) {
+        var row = sourceData[i];
+        if (row.notes && row.notes.length > 0) {
+            for (var n = 0; n < row.notes.length; n++) {
+               diaryItems.push({
+                  hora: row.hora,
+                  sala: row.sala,
+                  cirurgiao: row.cirurgiao,
+                  paciente: row.paciente,
+                  dept: row.notes[n].dept, // Ex: 'SUPR', 'CME'
+                  texto: row.notes[n].text
+               });
+            }
+        }
+      }
+  ?>
+
+  <? if (diaryItems.length > 0) { ?>
+    <div class="page-break"></div>
+    <div class="report-header">
+      <div>
+         <div class="report-subtitle">Detalhamento por Cirurgia</div>
+         <div class="report-title" style="color: #6c757d;">Observações Específicas (Diário)</div>
+         <div class="report-date"><?= date ?></div>
+      </div>
+      <div>
+         <img src="https://lh3.googleusercontent.com/d/1CKzoB8kPcpwQ2f8X8w-NXpU2Dzd9x76C" class="header-logo" alt="Logo">
+      </div>
+    </div>
+
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th width="8%">Hora</th>
+          <th width="8%">Sala</th>
+          <th width="20%">Equipe / Paciente</th>
+          <th width="8%">Setor</th>
+          <th width="56%">Observação</th>
+        </tr>
+      </thead>
+      <tbody>
+        <? for (var i = 0; i < diaryItems.length; i++) { 
+             var item = diaryItems[i]; 
+             
+             // Define estilos base com !important para forçar a impressão
+             // Adicionei "-webkit-print-color-adjust: exact" explicitamente aqui também
+             var baseStyle = "display: inline-block; padding: 3px 6px; border-radius: 4px; font-weight: 800; font-size: 6.5pt; letter-spacing: 0.5px; -webkit-print-color-adjust: exact; print-color-adjust: exact; border-style: solid; border-width: 1px;";
+             
+             var colorStyle = "";
+
+             if (item.dept === 'AGEND') {
+                 // Roxo
+                 colorStyle = "background-color: #f3e5f5 !important; color: #520dc2 !important; border-color: #d1c4e9 !important;"; 
+             } else if (item.dept === 'SUPR') {
+                 // Amarelo
+                 colorStyle = "background-color: #fff3cd !important; color: #856404 !important; border-color: #ffeeba !important;"; 
+             } else if (item.dept === 'CME') {
+                 // Ciano
+                 colorStyle = "background-color: #e0f7fa !important; color: #055160 !important; border-color: #b6effb !important;"; 
+             } else if (item.dept === 'CC') {
+                 // Verde
+                 colorStyle = "background-color: #e8f5e9 !important; color: #0f5132 !important; border-color: #c3e6cb !important;"; 
+             } else if (item.dept === 'ENGC') {
+                 // Azul
+                 colorStyle = "background-color: #e3f2fd !important; color: #084298 !important; border-color: #b6d4fe !important;"; 
+             } else {
+                 // Cinza (Padrão)
+                 colorStyle = "background-color: #e9ecef !important; color: #495057 !important; border-color: #ced4da !important;"; 
+             }
+        ?>
+        <tr>
+          <td><strong><?= item.hora ?></strong></td>
+          <td><?= item.sala ?></td>
+          <td>
+            <div style="font-weight:700; font-size: 8pt;"><?= item.cirurgiao ?></div>
+            <div style="font-size: 7.5pt; color: #666;"><?= item.paciente ?></div>
+          </td>
+          <td style="text-align: center; vertical-align: middle;">
+             <span style="<?= baseStyle + colorStyle ?>">
+                <?= item.dept ?>
+             </span>
+          </td>
+          <td><?!= item.texto ?></td>
+        </tr>
+        <? } ?>
+      </tbody>
+    </table>
+  <? } ?>
+
+</body>
+</html>

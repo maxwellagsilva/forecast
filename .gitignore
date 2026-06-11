@@ -1,0 +1,7 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# Clasp Credentials and Logs
+.clasprc.json
+clasp-error.log

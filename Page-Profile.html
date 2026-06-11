@@ -1,0 +1,113 @@
+<nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm mb-4">
+    <div class="container-fluid">
+        <h4 class="navbar-brand mb-0">Perfil de Cirurgiões</h4>
+    </div>
+</nav>
+
+<div class="card shadow">
+    <div class="card-body">
+        
+        <!-- Seletor de Cirurgião -->
+        <div class="p-3 mb-4 border rounded bg-light">
+            <h5 class="card-title">Análise de Perfil de Utilização</h5>
+            <div class="row">
+                <div class="col-md-6">
+                    <label for="profileSurgeonSelect" class="form-label fw-bold">Selecione o Cirurgião</label>
+                    <select id="profileSurgeonSelect" class="form-select">
+                        <option value="">Carregando cirurgiões...</option>
+                    </select>
+                </div>
+                <div class="col-md-6 d-flex align-items-end">
+                    <div class="form-text">
+                        <span class="material-symbols-outlined" style="vertical-align: middle; font-size: 1rem;">info</span>
+                        Dados baseados em todo o histórico de snapshots
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card de Resumo do Cirurgião -->
+        <div id="profileSummaryCard" style="display: none;" class="row g-3 mb-4">
+            <div class="col-md-3">
+                <div class="card text-center border-0 shadow-sm bg-primary-subtle">
+                    <div class="card-body">
+                        <div class="fs-1 mb-2">👨‍⚕️</div>
+                        <h6 id="profileSurgeonName" class="mb-0 text-truncate" title=""></h6>
+                        <small class="text-muted">Cirurgião Selecionado</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-center border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="fs-1 mb-2">🏥</div>
+                        <h3 id="profileTotalSurgeries" class="mb-0">0</h3>
+                        <small class="text-muted">Total de Cirurgias</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-center border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="fs-1 mb-2">📦</div>
+                        <h3 id="profileTotalEquipments" class="mb-0">0</h3>
+                        <small class="text-muted">Equipamentos Diferentes</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-center border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="fs-1 mb-2">⭐</div>
+                        <h6 id="profileTopEquipment" class="mb-0 text-truncate" title="">-</h6>
+                        <small class="text-muted">Equipamento Favorito</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gráfico e Tabela -->
+        <div id="profileResult" style="display: none;">
+            <!-- Gráfico de Barras -->
+            <div class="mb-4">
+                <h5 class="mb-3">Top 10 Equipamentos Mais Solicitados</h5>
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <canvas id="profileChart" style="max-height: 400px;"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabela Detalhada -->
+            <div>
+                <h5 class="mb-3">Ranking Completo de Equipamentos</h5>
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table id="profileTable" class="table table-hover table-sm">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 60px;">#</th>
+                                        <th>Equipamento</th>
+                                        <th style="width: 120px;">Utilizações</th>
+                                        <th style="width: 120px;">% do Total</th>
+                                        <th style="width: 150px;">Última Utilização</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="profileTableBody">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Placeholder -->
+        <div id="profilePlaceholder" class="alert alert-info" role="alert">
+            <span class="material-symbols-outlined" style="vertical-align: text-bottom;">person_search</span>
+            Selecione um cirurgião acima para visualizar seu perfil de utilização.
+        </div>
+        
+    </div>
+</div>

@@ -1,0 +1,141 @@
+<nav class="navbar navbar-expand-lg bg-transparent shadow-none mb-4 border-bottom border-secondary">
+    <div class="container-fluid px-0">
+        <h4 class="navbar-brand mb-0 fw-bold" id="viewTitle">Visão Atual</h4>
+        <div class="ms-auto d-flex align-items-center gap-3">
+            <!-- ✅ Botão de Notificações -->
+            <button class="btn btn-sm btn-outline-secondary position-relative" 
+                    onclick="openNotificationsManually()" 
+                    title="Ver mudanças no inventário"
+                    style="padding: 6px 12px;">
+                <span class="material-symbols-outlined" style="font-size: 1.1rem; vertical-align: middle;">notifications</span>
+                <span id="notificationsBadgeTop" 
+                      class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" 
+                      style="display: none; font-size: 0.65rem;">
+                    0
+                </span>
+            </button>
+            
+            <!-- Info do usuário -->
+            <span id="userInfo" class="navbar-text text-muted small">
+                Carregando usuário...
+            </span>
+        </div>
+    </div>
+</nav>
+
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        
+        <div class="p-3 mb-4 border rounded bg-light">
+            <h5 class="card-title mb-3">Atualizar Forecast</h5>
+            <div class="input-group">
+                <input id="file" type="file" class="form-control" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+                <button id="btnProcess" class="btn btn-primary" onclick="processar()">
+                    <span class="material-symbols-outlined" style="font-size: 1.2rem; vertical-align: text-bottom;">upload</span>
+                    Processar
+                </button>
+            </div>
+        </div>
+
+        <div id="currentControls">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div class="date-chips d-flex flex-wrap gap-2" id="currentDateChips">
+                    </div>
+                <div id="summaryCurrent" class="text-muted fw-bold"></div>
+            </div>
+            
+        <!-- Botões para expandir/colapsar todos (versão compacta) -->
+        <div class="d-flex justify-content-end gap-2 mb-2">
+            <button class="btn btn-sm btn-outline-secondary" onclick="expandAllAccordions()" style="width: auto;">
+                <span class="material-symbols-outlined" style="font-size: 0.9rem; vertical-align: middle;">unfold_more</span>
+                <span class="d-none d-sm-inline">Expandir Todos</span>
+                <span class="d-inline d-sm-none">Expandir</span>
+            </button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="collapseAllAccordions()" style="width: auto;">
+                <span class="material-symbols-outlined" style="font-size: 0.9rem; vertical-align: middle;">unfold_less</span>
+                <span class="d-none d-sm-inline">Minimizar Todos</span>
+                <span class="d-inline d-sm-none">Minimizar</span>
+            </button>
+        </div>
+            
+
+            <div id="currentResult" class="mb-3">
+                </div>
+
+            
+                
+            
+            
+            <div id="generalNoteCard" class="card border-success mb-3" style="display:none;">
+                <div class="card-header bg-success text-white">
+                    <h6 class="mb-0">
+                        <span class="material-symbols-outlined" style="vertical-align: middle;">sticky_note_2</span>
+                        Observações Gerais
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <textarea id="generalNoteText" class="form-control obs-input" rows="3" placeholder="Observações gerais que aparecem em todos os PDFs (ex: protocolo padrão, instruções permanentes...)"></textarea>
+                    <small class="text-muted mt-1 d-block">
+                        <span class="material-symbols-outlined" style="font-size: 0.9rem; vertical-align: middle;">info</span>
+                        Este texto aparecerá em todos os PDFs gerados.
+                    </small>
+                </div>
+            </div>
+
+            
+            <div id="dayNoteCard" class="card border-primary mb-3" style="display:none;">
+                <div class="card-header bg-primary text-white">
+                    <h6 class="mb-0">
+                        <span class="material-symbols-outlined" style="vertical-align: middle;">event_note</span>
+                        Observações do Dia <span id="dayNoteDateLabel" class="badge bg-light text-primary ms-2">--/--/----</span>
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <textarea id="dayNoteText" class="form-control obs-input" rows="4" placeholder="Observações específicas desta data que aparecerão no PDF..."></textarea>
+                    <small class="text-muted mt-1 d-block">
+                        <span class="material-symbols-outlined" style="font-size: 0.9rem; vertical-align: middle;">info</span>
+                        Esta observação é específica do dia selecionado.
+                    </small>
+                </div>
+            </div>
+
+            <!-- Botões de Ação -->
+            <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top flex-wrap gap-3">
+              
+              <div class="d-flex gap-2 flex-wrap">
+                
+                <button class="btn btn-outline-secondary d-flex align-items-center gap-2" onclick="exportarCsv('current')" title="Baixar dados em Excel/CSV">
+                  <span class="material-symbols-outlined">download</span>
+                  Exportar CSV
+                </button>
+
+                <button type="button" class="btn btn-success d-flex align-items-center gap-2" onclick="salvarObservacoes()">
+                  <span class="material-symbols-outlined">save</span>
+                  Salvar Observações
+                </button>
+
+                <button type="button" class="btn btn-info d-flex align-items-center gap-2 text-white" onclick="imprimirForecast('current')">
+                  <span class="material-symbols-outlined">print</span>
+                  Gerar PDF
+                </button>
+
+              </div>
+
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-danger d-flex align-items-center gap-2" onclick="abrirModalMultiplos()" title="Selecionar vários dias para fechar de uma vez">
+                  <span class="material-symbols-outlined">library_add_check</span>
+                  <span style="font-weight: 600; font-size: 0.9rem;">MÚLTIPLOS</span>
+                </button>
+
+                <button type="button" class="btn btn-danger d-flex align-items-center gap-2 px-4 shadow-sm" onclick="fecharDiaAgora()">
+                  <span class="material-symbols-outlined">lock</span>
+                  <span style="font-weight: 700; font-size: 0.9rem; letter-spacing: 0.5px;">FECHAR DIA</span>
+                </button>
+              </div>
+
+            </div>
+        </div>
+
+    </div>
+</div>

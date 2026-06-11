@@ -1,0 +1,52 @@
+<nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm mb-4">
+    <div class="container-fluid">
+        <h4 class="navbar-brand mb-0">Histórico de Snapshots</h4>
+        <div class="ms-auto">
+            <span id="userInfoHistory" class="navbar-text">
+                </span>
+        </div>
+    </div>
+</nav>
+
+<div class="card shadow">
+    <div class="card-body">
+        
+        <div class="p-3 mb-4 border rounded bg-light">
+            <h5 class="card-title">Selecionar Data</h5>
+            <div class="d-flex flex-wrap gap-3 align-items-center">
+                <div class="input-group" style="max-width: 250px;">
+                    <input id="histDate" type="date" class="form-control">
+                    <button class="btn btn-primary" onclick="carregarHistorico()">
+                        <span class="material-symbols-outlined" style="font-size: 1.2rem; vertical-align: text-bottom;">search</span>
+                        Carregar
+                    </button>
+                </div>
+                <div class="vr d-none d-sm-block"></div>
+                <div id="historyDateChips" class="d-flex flex-wrap gap-2">
+                    </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end align-items-center mb-3">
+            <div id="summaryHistory" class="text-muted fw-bold"></div>
+        </div>
+
+        <div id="historyResult">
+            <div class="alert alert-info">
+                Por favor, selecione uma data para visualizar o histórico.
+            </div>
+        </div>
+        
+        <div class="d-flex justify-content-start align-items-center flex-wrap gap-2 pt-3 mt-4 border-top">
+            <button class="btn btn-outline-secondary" onclick="exportarCsv('snapshot')">
+                <span class="material-symbols-outlined">download</span>
+                Exportar CSV
+            </button>
+            <button class="btn btn-outline-info" onclick="imprimirForecast('snapshot')">
+                <span class="material-symbols-outlined">print</span>
+                Imprimir / PDF
+            </button>
+        </div>
+
+    </div>
+</div>

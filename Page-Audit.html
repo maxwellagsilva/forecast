@@ -1,0 +1,45 @@
+<nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm mb-4">
+    <div class="container-fluid">
+        <h4 class="navbar-brand mb-0">Log de Auditoria</h4>
+        <span class="badge bg-secondary">Rastreabilidade</span>
+    </div>
+</nav>
+
+<div class="card shadow">
+    <div class="card-body">
+        
+        <div class="alert alert-info border-start border-info border-4">
+            <div class="d-flex align-items-center">
+                <span class="material-symbols-outlined me-2" style="font-size: 1.5rem;">info</span>
+                <div>
+                    <h6 class="mb-1">Registro de Atividades do Sistema</h6>
+                    <p class="mb-0">Todas as ações críticas são automaticamente registradas para fins de auditoria e compliance.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table id="auditTable" class="table table-sm table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 180px;">Data/Hora</th>
+                        <th style="width: 250px;">Usuário</th>
+                        <th style="width: 180px;">Ação</th>
+                        <th>Detalhes</th>
+                    </tr>
+                </thead>
+                <tbody id="auditTableBody">
+                    <tr>
+                        <td colspan="4" class="text-center py-5">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="text-muted mt-2">Carregando logs de auditoria...</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+</div>

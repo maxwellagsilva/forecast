@@ -1,0 +1,425 @@
+<div class="container-fluid p-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="text-primary fw-bold mb-1">Manutenção e Inventário</h3>
+            <p class="text-muted mb-0">Gestão de quantitativos, status e cores de identificação (CME).</p>
+        </div>
+        
+        <div>
+            <a id="openSheetLink2" href="#" target="_blank" class="btn btn-white border shadow-sm d-flex align-items-center gap-2">
+                <span class="material-symbols-outlined text-success" style="font-size: 1.2rem;">table_view</span>
+                <span class="d-none d-md-inline fw-semibold text-secondary">Abrir Planilha</span>
+            </a>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body py-3 d-flex flex-wrap gap-3 justify-content-between align-items-center">
+            
+            <div class="d-flex flex-wrap align-items-center gap-3 flex-grow-1">
+                <div class="bg-light rounded-circle p-2 d-flex align-items-center justify-content-center text-primary">
+                    <span class="material-symbols-outlined">filter_alt</span>
+                </div>
+                
+                <div>
+                    <label for="maintTeamFilter" class="form-label mb-0" style="font-size: 0.7rem; font-weight: 700; color: #999;">EQUIPE</label>
+                    <select id="maintTeamFilter" class="form-select form-select-sm border-0 bg-light fw-bold text-dark" style="min-width: 180px; cursor: pointer;">
+                        </select>
+                </div>
+
+                <div class="vr h-50 my-auto text-muted"></div>
+
+                <div>
+                    <label for="maintColorFilter" class="form-label mb-0" style="font-size: 0.7rem; font-weight: 700; color: #999;">COR / GRUPO</label>
+                    <select id="maintColorFilter" class="form-select form-select-sm border-0 bg-light fw-bold text-dark" style="min-width: 150px; cursor: pointer;" onchange="renderMaintTable()">
+                        <option value="">Todas</option>
+                        </select>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-3">
+                <div id="maintAutoSaveStatus" class="text-muted small fw-bold me-2 opacity-0 transition-opacity" style="transition: opacity 0.5s;">
+                    <span class="spinner-border spinner-border-sm align-middle me-1" style="display:none;"></span>
+                    <span id="maintAutoSaveText">Alterações salvas</span>
+                </div>
+
+                <div class="vr h-50 my-auto text-muted"></div>
+
+                <div id="summaryMaint" class="text-muted small fw-bold text-end"></div>
+                
+                <span class="badge bg-success-subtle text-success border border-success-subtle d-flex align-items-center gap-1 px-2 py-1">
+                    <span class="material-symbols-outlined" style="font-size: 1rem;">check_circle</span>
+                    Apenas Ativos
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div id="maintResult" class="table-responsive">
+                <div class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Carregando...</span>
+                    </div>
+                    <p class="text-muted mt-2 small">Carregando inventário...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-footer bg-white border-top p-3">
+            <div class="d-flex justify-content-end gap-2">
+                <button class="btn btn-outline-primary d-flex align-items-center gap-2" onclick="addMaintLine()">
+                    <span class="material-symbols-outlined">add</span>
+                    Adicionar Linha
+                </button>
+                <button id="btn-save-maint" class="btn btn-primary d-flex align-items-center gap-2 px-4 shadow-sm" onclick="saveMaint(false)">
+                    <span class="material-symbols-outlined">save</span>
+                    Salvar Agora
+                </button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div id="globalColorMenu" class="color-dropdown-menu shadow-sm" style="display: none;"></div>
+
+<style>
+    #maintTable th {
+        background-color: #f8f9fa;
+        color: #495057;
+        font-weight: 600;
+        border-bottom: 2px solid #dee2e6;
+        vertical-align: middle;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+    #maintTable td { vertical-align: middle; }
+    
+    #maintTable input.form-control, 
+    #maintTable textarea.form-control {
+        border-color: transparent;
+        background-color: transparent;
+        font-size: 0.9rem;
+        transition: all 0.2s;
+    }
+    #maintTable input.form-control:focus, 
+    #maintTable textarea.form-control:focus {
+        background-color: #fff;
+        border-color: #86b7fe;
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.1);
+    }
+    #maintTable tr:hover input.form-control,
+    #maintTable tr:hover textarea.form-control {
+        background-color: #fff;
+        border-color: #dee2e6;
+    }
+
+    /* Cores */
+    .color-swatch-btn {
+        width: 32px; height: 32px; border-radius: 50%; border: 3px solid #fff;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.2); cursor: pointer; transition: transform 0.1s; display: inline-block;
+    }
+    .color-swatch-btn:hover { transform: scale(1.2); box-shadow: 0 4px 8px rgba(0,0,0,0.3); }
+    
+    #globalColorMenu.color-dropdown-menu {
+        position: absolute; z-index: 9999; background-color: #fff;
+        padding: 15px; border-radius: 12px; display: flex; flex-wrap: wrap;
+        gap: 10px; justify-content: center; min-width: 220px; border: 1px solid #dee2e6;
+    }
+    
+    /* Classe utilitária para esconder elemento mas manter acessível para ordenação */
+    .sort-key { display: none !important; }
+</style>
+
+<script>
+    // =================================================================
+    // CONFIGURAÇÕES E MAPAS
+    // =================================================================
+    const COLOR_NAMES = {
+        '#a4c2f4': 'Azul Claro',
+        '#8e7cc3': 'Roxo',
+        '#bf9000': 'Mostarda',
+        '#d5a6bd': 'Rosa',
+        '#ff6d01': 'Laranja',
+        '#fff2cc': 'Creme',
+        '#dc6464': 'Vermelho',
+        '#999999': 'Cinza'
+    };
+
+    let activeColorButton = null;
+    let maintAutoSaveTimer = null;
+    let isMaintSaving = false;
+
+    // Inicializa o menu de cores flutuante
+    function initGlobalColorMenu() {
+        const palette = Object.keys(COLOR_NAMES);
+        let html = '';
+        palette.forEach(hex => {
+            html += `<div class="color-swatch-btn" style="background-color: ${hex};" onclick="selectColorFromMenu('${hex}')" title="${COLOR_NAMES[hex]}"></div>`;
+        });
+        $('#globalColorMenu').html(html);
+
+        $(document).on('click', function(e) {
+            if (!$(e.target).closest('#globalColorMenu, .color-trigger-btn').length) {
+                $('#globalColorMenu').hide();
+                activeColorButton = null;
+            }
+        });
+        $(window).on('scroll resize', function() { $('#globalColorMenu').hide(); });
+        $('.table-responsive').on('scroll', function() { $('#globalColorMenu').hide(); });
+    }
+
+    // =================================================================
+    // RENDERIZAÇÃO DA TABELA E FILTROS
+    // =================================================================
+    
+    function updateColorFilterOptions(rows) {
+        const select = document.getElementById('maintColorFilter');
+        if (!select) return;
+        const currentVal = select.value;
+        select.innerHTML = '<option value="">Todas</option>';
+        const uniqueColors = [...new Set(rows.map(r => r.cor || '#999999'))];
+        
+        uniqueColors.forEach(hex => {
+            const name = COLOR_NAMES[hex] || 'Sem Cor';
+            const opt = document.createElement('option');
+            opt.value = hex;
+            opt.textContent = name;
+            opt.style.color = hex; 
+            select.appendChild(opt);
+        });
+
+        if (uniqueColors.includes(currentVal)) select.value = currentVal;
+    }
+
+    function renderMaintTable() {
+        const wrap = document.getElementById('maintResult');
+        if (!wrap) return;
+
+        if ($.fn.DataTable.isDataTable('#maintTable')) {
+            $('#maintTable').DataTable().destroy();
+        }
+        wrap.innerHTML = '';
+
+        let rows = catalogAllRows.filter(r => String(r.equipe || '').trim() === String(teamMaint || '').trim() && isAtivo(r.ativo));
+        updateColorFilterOptions(rows);
+
+        const colorFilter = document.getElementById('maintColorFilter').value;
+        if (colorFilter) rows = rows.filter(r => (r.cor || '#999999') === colorFilter);
+
+        if (!rows.length) {
+            wrap.innerHTML = '<div class="text-center py-5 text-muted"><span class="material-symbols-outlined fs-1 mb-2 opacity-25">inventory_2</span><p>Nenhum equipamento encontrado.</p></div>';
+            document.getElementById('summaryMaint').textContent = '';
+            return;
+        }
+
+        let html = '<table id="maintTable" class="table table-bordered table-hover align-middle" style="width:100%">';
+        html += '<thead class="table-light"><tr>';
+        html += '<th>Equipamento</th><th>Qtd.</th><th>Manut.</th><th>Cor CME</th><th>Observação</th>';
+        html += '</tr></thead><tbody>';
+        rows.forEach(r => { html += `<tr data-row="${r.row}"><td></td><td></td><td></td><td></td><td></td></tr>`; });
+        html += '</tbody></table>';
+        wrap.innerHTML = html;
+
+        $('#maintTable').DataTable({
+            language: { url: "//cdn.datatables.net/plug-ins/2.0.8/i18n/pt-BR.json" },
+            columnDefs: [
+                { width: '35%', targets: 0 }, 
+                { width: '8%',  targets: 1, className: "text-center" }, 
+                { width: '8%',  targets: 2, className: "text-center" }, 
+                { width: '13%', targets: 3, className: "text-center" }, // Cor
+                { width: '36%', targets: 4 }  
+            ],
+            order: [[3, 'asc'], [0, 'asc']], 
+            paging: false, 
+            autoWidth: false,
+            
+            createdRow: function(row, data, dataIndex) {
+                const rowData = rows[dataIndex];
+                $(row).attr('data-row', rowData.row);
+
+                $(row).find('td:eq(0)').html(`<input class="form-control form-control-sm fw-bold maint-input" value="${esc(rowData.descricao)}">`);
+                $(row).find('td:eq(1)').html(`<input type="number" min="0" class="form-control form-control-sm text-center maint-input" value="${Number(rowData.quantidade || 0)}">`);
+                $(row).find('td:eq(2)').html(`<input type="number" min="0" class="form-control form-control-sm text-center maint-input" value="${Number(rowData.manutencao || 0)}">`);
+
+                const currentColor = rowData.cor || '#999999'; 
+                const colorName = COLOR_NAMES[currentColor] || 'Selecionar';
+
+                // CORREÇÃO: Estrutura da célula de cor
+                // 1. span.sort-key: Oculto via CSS (!important), contém o HEX para o DataTables ordenar
+                // 2. input.color-value: Hidden input para o formulário
+                // 3. button: Mostra o NOME DA COR
+                let colorHtml = `
+                    <div style="position: relative;">
+                        <span class="sort-key">${currentColor}</span>
+                        <input type="hidden" class="color-value" value="${currentColor}">
+                        <button class="btn btn-sm border w-100 d-flex align-items-center justify-content-between shadow-sm color-trigger-btn" 
+                                type="button" onclick="openColorMenu(this)"
+                                style="background-color: ${currentColor}; color: ${isLight(currentColor) ? '#000' : '#fff'}; border-radius: 20px;">
+                            <span class="small fw-bold px-1 text-truncate btn-color-label">${colorName}</span>
+                        </button>
+                    </div>
+                `;
+                $(row).find('td:eq(3)').html(colorHtml);
+                $(row).find('td:eq(4)').html(`<textarea class="form-control form-control-sm obs-input maint-input" rows="1" style="resize:none;">${esc(rowData.observacao || '')}</textarea>`);
+            },
+            drawCallback: function () { autoResizeIn('#maintResult'); },
+            initComplete: function() { initGlobalColorMenu(); }
+        });
+
+        document.getElementById('summaryMaint').textContent = `Total: ${rows.length} itens`;
+    }
+
+    // =================================================================
+    // LÓGICA DE CORES
+    // =================================================================
+    window.openColorMenu = function(btn) {
+        if (activeColorButton === btn && $('#globalColorMenu').is(':visible')) {
+             $('#globalColorMenu').hide(); activeColorButton = null; return;
+        }
+        activeColorButton = btn;
+        const rect = btn.getBoundingClientRect();
+        const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+        const scrollLeft = window.pageXOffset || document.documentElement.scrollLeft;
+
+        $('#globalColorMenu').css({
+            top: (rect.bottom + scrollTop + 5) + 'px',
+            left: (rect.left + scrollLeft) + 'px',
+            display: 'flex'
+        });
+    };
+
+    window.selectColorFromMenu = function(hex) {
+        if (!activeColorButton) return;
+        const $btn = $(activeColorButton);
+        const $container = $btn.parent();
+        const $input = $container.find('.color-value');
+        const $label = $btn.find('.btn-color-label'); // Texto dentro do botão
+        const $sortSpan = $container.find('.sort-key'); // Span oculto de ordenação
+
+        // 1. Atualiza Valores e Ordenação
+        $input.val(hex);
+        $sortSpan.text(hex); // Atualiza para o DataTables ver (precisaria re-draw para reordenar na hora, mas deixamos estático pra não pular linha)
+        
+        // 2. Atualiza Visual
+        const name = COLOR_NAMES[hex] || 'Cor';
+        $label.text(name); // Mostra "Azul Claro" em vez de HEX
+        
+        $btn.css('background-color', hex);
+        $btn.css('color', isLight(hex) ? '#000' : '#fff');
+
+        $('#globalColorMenu').hide();
+        activeColorButton = null;
+
+        // 3. Dispara Auto-Save
+        triggerMaintAutoSave();
+    };
+
+    // =================================================================
+    // AUTO-SAVE E PERSISTÊNCIA
+    // =================================================================
+    $(document).on('input change', '#maintResult .maint-input', function() {
+        triggerMaintAutoSave();
+    });
+
+    function triggerMaintAutoSave() {
+        if (isMaintSaving) return;
+        updateMaintAutoSaveUI('pending');
+        if (maintAutoSaveTimer) clearTimeout(maintAutoSaveTimer);
+        maintAutoSaveTimer = setTimeout(() => { saveMaint(true); }, 1500);
+    }
+
+    function saveMaint(isAutoSave = false) {
+        const rows = collectMaint();
+        if (!rows.length) { if(!isAutoSave) showToast('Nada para salvar.', false); return; }
+
+        isMaintSaving = true;
+        if (isAutoSave) updateMaintAutoSaveUI('saving');
+        else showLoadingModal("Salvando...", "Atualizando inventário.");
+
+        google.script.run
+            .withSuccessHandler(res => {
+                isMaintSaving = false;
+                if (isAutoSave) {
+                    updateMaintAutoSaveUI('saved');
+                } else {
+                    hideLoadingModal();
+                    showToast(`Salvo com sucesso!`, true);
+                    updateMaintAutoSaveUI('saved');
+                }
+            })
+            .withFailureHandler(err => {
+                isMaintSaving = false;
+                if (isAutoSave) {
+                    updateMaintAutoSaveUI('error');
+                    console.error("AutoSave Error:", err);
+                } else {
+                    hideLoadingModal();
+                    showToast('Erro ao salvar: ' + err.message, false);
+                }
+            })
+            .updateCatalogInventory(rows);
+    }
+
+    function collectMaint() {
+        const out = [];
+        document.querySelectorAll('#maintResult tbody tr').forEach(tr => {
+            const row = Number(tr.getAttribute('data-row'));
+            const tds = tr.querySelectorAll('td');
+            if (!tds || tds.length < 5) return;
+            out.push({
+                row: row,
+                descricao:  tds[0].querySelector('input').value || '',
+                quantidade: Number(tds[1].querySelector('input').value || 0),
+                manutencao: Number(tds[2].querySelector('input').value || 0),
+                cor:        tds[3].querySelector('.color-value').value || '#999999',
+                observacao: tds[4].querySelector('textarea').value || ''
+            });
+        });
+        return out;
+    }
+
+    function updateMaintAutoSaveUI(status) {
+        const container = $('#maintAutoSaveStatus');
+        const text = $('#maintAutoSaveText');
+        const spinner = container.find('.spinner-border');
+        container.removeClass('opacity-0');
+
+        if (status === 'pending') {
+            text.text('Salvando alterações...').removeClass().addClass('text-warning fw-bold');
+            spinner.hide();
+        } else if (status === 'saving') {
+            text.text('Salvando...').removeClass().addClass('text-muted');
+            spinner.show();
+        } else if (status === 'saved') {
+            text.text('Alterações salvas').removeClass().addClass('text-success fw-bold');
+            spinner.hide();
+            setTimeout(() => container.addClass('opacity-0'), 3000);
+        } else if (status === 'error') {
+            text.text('Erro ao salvar').removeClass().addClass('text-danger fw-bold');
+            spinner.hide();
+        }
+    }
+
+    // Helpers
+    function addMaintLine() {
+        showLoadingModal("Adicionando linha...");
+        google.script.run.withSuccessHandler(() => { hideLoadingModal(); loadMaint(); }).withFailureHandler(err => { hideLoadingModal(); showToast(err.message, false); }).addInventoryRow(teamMaint);
+    }
+
+    function isLight(color) {
+        if(!color) return true;
+        const hex = color.replace('#', '');
+        const r = parseInt(hex.substr(0, 2), 16);
+        const g = parseInt(hex.substr(2, 2), 16);
+        const b = parseInt(hex.substr(4, 2), 16);
+        return ((r * 299) + (g * 587) + (b * 114)) / 1000 > 155;
+    }
+    function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function isAtivo(v){ const s=String(v==null?'':v).trim().toUpperCase(); return (s==='ATIVO'||s==='TRUE'||s==='VERDADEIRO'||s==='1'); }
+
+</script>

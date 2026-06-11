@@ -1,0 +1,1545 @@
+<!--Page-Patients.html-->
+
+<style>
+  /* ==================== ESTILOS VISUAIS ==================== */
+  .badge-status { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; }
+  
+  /* Chip de Data com Botão de Deletar */
+  .chip-wrapper { 
+      position: relative; 
+      display: inline-block; 
+      margin-right: 10px;
+  }
+  .chip-delete-badge {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      width: 18px;
+      height: 18px;
+      background-color: #dc3545;
+      color: white;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+      z-index: 10;
+      border: 2px solid #fff;
+  }
+  .chip-delete-badge span { font-size: 12px; font-weight: bold; }
+  .chip-delete-badge:hover { transform: scale(1.1); background-color: #b02a37; }
+
+  /* Cards e Animações */
+  .surgery-card { transition: all 0.2s; border-left: 4px solid transparent; }
+  .surgery-card:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.08) !important; }
+  .input-reveal-wrapper { animation: fadeIn 0.3s ease; margin-top: 8px; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Toggles de Suprimentos */
+  .supplies-toggle-btn {
+    border: 1px solid #dee2e6; background: #fff; color: #666;
+    font-size: 0.8rem; font-weight: 600; padding: 6px 12px;
+    border-radius: 20px; transition: all 0.2s; cursor: pointer;
+  }
+  .supplies-toggle-btn:hover { background: #f8f9fa; }
+  /* Cores Ativas */
+  .supplies-toggle-btn.active-loc { background-color: #e3f2fd; color: #0d6efd; border-color: #0d6efd; }
+  .supplies-toggle-btn.active-cardio { background-color: #f8d7da; color: #dc3545; border-color: #dc3545; }
+  .supplies-toggle-btn.active-compra { background-color: #fff3cd; color: #856404; border-color: #ffc107; }
+  .supplies-toggle-btn.active-val { background-color: #d1e7dd; color: #0f5132; border-color: #198754; }
+  .supplies-toggle-btn.active-pend { background-color: #343a40; color: #fff; border-color: #343a40; }
+  .supplies-toggle-btn.active-transplante { background-color: #6f42c1; color: #fff; border-color: #59359a; }
+  .supplies-toggle-btn.active-warning { background-color: #fff3cd; color: #856404; border-color: #ffc107; }
+  .supplies-toggle-btn.active-info { background-color: #cff4fc; color: #055160; border-color: #b6effb; }
+  
+  /* Pílulas Genéricas (Agendamento/Comum) */
+  .toggle-pill {
+    border: 1px solid #dee2e6; background: #fff; color: #666;
+    font-size: 0.75rem; font-weight: 600; padding: 4px 10px;
+    border-radius: 15px; transition: all 0.2s; cursor: pointer; display: inline-block;
+  }
+  .toggle-pill:hover { background: #f8f9fa; }
+
+  /* =================================================================
+       CORES DE BADGES PERSONALIZADAS (Mmesmas cores dos Toggles)
+       ================================================================= */
+    
+    /* Base da Badge Personalizada */
+    .badge-custom {
+        border: 1px solid transparent;
+        font-weight: 700;
+        letter-spacing: 0.3px;
+    }
+
+    /* Roxo (Robótica, Híbrida) */
+    .badge-purple { background-color: #f3e5f5; color: #6a1b9a; border-color: #d1c4e9; }
+
+    /* Vermelho Claro (Cardíaca) */
+    .badge-cardio { background-color: #f8d7da; color: #721c24; border-color: #f5c6cb; }
+
+    /* Verde (Validação) */
+    .badge-val { background-color: #d1e7dd; color: #0f5132; border-color: #198754; }
+
+    /* Azul (Locação, Criança, Transplante) */
+    .badge-loc { background-color: #e3f2fd; color: #0d6efd; border-color: #9ec5fe; }
+    .badge-transplante { background-color: #6f42c1; color: #fff; border-color: #59359a; } /* Roxo forte */
+
+    /* Amarelo (Sem Form, Pendente Convênio, Compra) */
+    .badge-warning-custom { background-color: #fff3cd; color: #856404; border-color: #ffc107; }
+
+    /* Preto/Escuro (Cercar, Pendente Material) */
+    .badge-dark-custom { background-color: #343a40; color: #fff; border-color: #343a40; }
+
+    /* Laranja/Vermelho Forte (Pendente Crítico) */
+    .badge-danger-custom { background-color: #dc3545; color: #fff; border-color: #dc3545; }
+
+    /* Cor customizada para Cabeçalho EngClinica (Diferenciado) */
+    .bg-purple-soft { background-color: #f3e5f5 !important; }
+
+</style>
+
+<div class="card border-0 shadow-sm mb-4 sticky-top" style="z-index: 1020; border-radius: 0 0 12px 12px;">
+  <div class="card-body py-2 px-3">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      
+      <div class="d-flex align-items-center">
+        <div class="bg-primary-subtle text-primary rounded-circle p-2 me-3 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+           <span class="material-symbols-outlined" id="deptIcon">medical_services</span>
+        </div>
+        <div>
+           <h5 class="mb-0 fw-bold" id="deptTitle">Carregando...</h5>
+           <small class="text-muted" style="font-size: 0.75rem; letter-spacing: 0.5px;">FORECAST CIRÚRGICO</small>
+        </div>
+      </div>
+      
+      <div class="d-flex align-items-center gap-2">
+        
+        <div class="dropdown">
+          <button class="btn btn-light border btn-sm dropdown-toggle d-flex align-items-center gap-2 px-3 py-2 shadow-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="material-symbols-outlined text-secondary" style="font-size: 1.2rem;">settings</span>
+            <span class="fw-semibold text-secondary">Gestão</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end border-0 shadow mt-2 p-2" style="min-width: 220px;">
+            <li><h6 class="dropdown-header text-uppercase small fw-bold text-muted">Finalização</h6></li>
+            <li>
+              <button class="dropdown-item rounded d-flex align-items-center gap-2 py-2 mb-1" onclick="fecharDiaAgora()">
+                <span class="material-symbols-outlined text-danger">lock</span> 
+                Fechar Dia Atual
+              </button>
+            </li>
+            <li>
+              <button class="dropdown-item rounded d-flex align-items-center gap-2 py-2" onclick="abrirModalMultiplos()">
+                <span class="material-symbols-outlined text-primary">library_add_check</span> 
+                Fechar em Lote (Múltiplos)
+              </button>
+            </li>
+            <li><hr class="dropdown-divider my-2"></li>
+            <li><h6 class="dropdown-header text-uppercase small fw-bold text-muted">Manutenção</h6></li>
+            <li>
+              <button class="dropdown-item rounded d-flex align-items-center gap-2 py-2 text-danger" onclick="deleteAllPatientsDatesUI()">
+                <span class="material-symbols-outlined">delete_forever</span> 
+                Limpar Tela (Reset)
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <div class="vr h-50 my-auto text-muted mx-1"></div>
+
+        <div class="d-flex align-items-center gap-2">
+            <div id="autoSaveStatus" class="text-muted small fw-bold me-2 opacity-0 transition-opacity" style="transition: opacity 0.5s;">
+                <span class="spinner-border spinner-border-sm align-middle me-1" style="display:none;"></span>
+                <span id="autoSaveText">Todas as alterações salvas</span>
+            </div>
+
+            <div class="btn-group shadow-sm" role="group">
+                <button type="button" class="btn btn-outline-secondary border d-flex align-items-center gap-2 px-3 py-2" onclick="imprimirForecast('current')" title="Gerar Relatório PDF" data-bs-toggle="tooltip" data-bs-placement="bottom">
+                    <span class="material-symbols-outlined text-danger" style="font-size: 1.2rem;">picture_as_pdf</span>
+                    <span class="d-none d-md-inline fw-semibold text-primary">PDF</span>
+                </button>
+            </div>
+
+            <button id="btn-save-global" class="btn btn-primary d-flex align-items-center gap-2 px-4 py-2 shadow-sm ms-1" onclick="window.saveAllPatientsData(false)">
+                <span class="material-symbols-outlined" style="font-size: 1.2rem;">save</span>
+                <span class="fw-bold">SALVAR</span>
+            </button>
+        </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="container-fluid">
+  
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body py-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="text-uppercase text-muted small fw-bold mb-0">Datas Disponíveis</h6>
+        <button class="btn btn-link btn-sm text-danger text-decoration-none p-0" onclick="deleteAllPatientsDatesUI()">
+          <small>Limpar Visão</small>
+        </button>
+      </div>
+      <div id="patientsDateChips" class="d-flex flex-wrap gap-2 align-items-center"></div>
+    </div>
+  </div>
+
+  <div id="patientsContent" style="display:none;">
+    <div id="engAlertsPanel" class="mb-3 d-none"></div>
+    
+    <div id="ccDashboardPanel" class="card border-0 shadow-sm mb-4 bg-light d-none">
+        <div class="card-body">
+            <h6 class="text-primary fw-bold mb-3"><span class="material-symbols-outlined align-middle">analytics</span> Resumo do Dia</h6>
+            <div class="row g-3 text-center">
+                <div class="col-md-3"><div class="border rounded bg-white p-2"><small class="text-muted d-block fw-bold">Manhã</small><div class="h5 fw-bold text-dark mt-1" id="ccCount8h">0</div></div></div>
+                <div class="col-md-3"><div class="border rounded bg-white p-2"><small class="text-muted d-block fw-bold">Pediatria</small><div class="h5 fw-bold text-info mt-1" id="ccCountPed">0</div></div></div>
+                <div class="col-md-6">
+                    <div class="border rounded bg-white p-2 text-start">
+                        <small class="text-muted d-block fw-bold mb-2">Solicitação de Vagas UTI</small>
+                        <div class="d-flex gap-2">
+                            <input type="number" class="form-control form-control-sm js-cc-uti-geral" placeholder="Geral">
+                            <input type="number" class="form-control form-control-sm js-cc-uti-ped" placeholder="Ped">
+                            <input type="number" class="form-control form-control-sm js-cc-uti-cardio" placeholder="Cardio">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="agendDashboardPanel" class="card border-0 shadow-sm mb-4 bg-light d-none">
+    <div class="card-body">
+        <h6 class="text-secondary fw-bold mb-3">
+            <span class="material-symbols-outlined align-middle">schedule</span> Visão Geral
+        </h6>
+        <div class="row g-3 text-center justify-content-center">
+            <!-- Counter 1: Volume Matinal (Dinâmico) -->
+            <div class="col-md-3">
+                <div id="agendCountCard" class="border border-2 rounded bg-white p-2 border-primary">
+                    <small class="text-muted d-block fw-bold text-uppercase" style="font-size: 0.75rem;">Até 09:59</small>
+                    <div class="h2 fw-bold text-primary mt-1 mb-0" id="agendCountTotal">0</div>
+                </div>
+            </div>
+
+            <!-- Counter 2: Total do Dia (Estático) -->
+            <div class="col-md-3">
+                <div class="border border-2 rounded bg-white p-2 border-secondary-subtle">
+                    <small class="text-muted d-block fw-bold text-uppercase" style="font-size: 0.75rem;">Total do Dia</small>
+                    <div class="h2 fw-bold text-secondary mt-1 mb-0" id="agendCountDayTotal">0</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3 bg-white p-2 rounded border shadow-sm" id="engFilterContainer" style="display: none !important;">
+      <div class="d-flex align-items-center gap-3">
+        <div class="bg-primary text-white px-3 py-1 rounded fw-bold shadow-sm" style="font-size: 0.9rem;">
+          <span id="recordCount">0</span> CIRURGIAS
+        </div>
+        
+        <div class="btn-group shadow-sm d-none" id="engFilterGroup" role="group">
+          <input type="radio" class="btn-check js-eng-filter" name="engFilter" id="engFilterGeral" value="all" checked autocomplete="off">
+          <label class="btn btn-outline-primary btn-sm" for="engFilterGeral">Visão Geral</label>
+
+          <input type="radio" class="btn-check js-eng-filter" name="engFilter" id="engFilterPend" value="pending" autocomplete="off">
+          <label class="btn btn-outline-warning btn-sm text-dark" for="engFilterPend">Com Pendências</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="accordion" id="surgeriesAccordion"></div>
+
+    <div class="row mt-5 pb-5">
+      <div class="col-md-6 mb-3">
+        <div class="card h-100 border-0 shadow-sm">
+          <div class="card-body bg-light">
+            <label class="form-label small fw-bold text-primary">Observações Gerais (Cabeçalho PDF)</label>
+            <textarea id="generalNoteTextPatients" class="form-control form-control-sm border-0" rows="3"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6 mb-3">
+        <div class="card h-100 border-0 shadow-sm">
+          <div class="card-body bg-light">
+            <label class="form-label small fw-bold text-primary">Observações do Dia (Internas)</label>
+            <textarea id="dayNoteTextPatients" class="form-control form-control-sm border-0" rows="3"></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="patientsEmpty" class="text-center py-5 text-muted">
+    <span class="material-symbols-outlined fs-1 opacity-25">calendar_view_day</span>
+    <p class="mt-2 small">Selecione uma data acima para carregar.</p>
+  </div>
+</div>
+
+<script>
+  // =================================================================
+  // 1. ESTADO GLOBAL BLINDADO (Evita erro de redeclaração)
+  // =================================================================
+  window.currentDepartmentMode = window.currentDepartmentMode || 'EngClinica';
+  window.currentPatientsDate = null; 
+  window.criticalEquipMap = {};
+
+  console.log("✅ Script de Pacientes carregado.");
+
+  // =================================================================
+  // 2. INICIALIZAÇÃO
+  // =================================================================
+  window.initPatients = function(mode) {
+    window.currentDepartmentMode = mode || 'EngClinica';
+    window.currentPatientsDate = null; // Reseta data ao mudar de aba
+    
+    updateHeaderUI();
+    loadPatientsDates();
+    
+    $('#patientsContent').hide();
+    $('#patientsEmpty').show();
+  };
+
+  function updateHeaderUI() {
+    const config = {
+      'EngClinica': { title: 'Engenharia Clínica', icon: 'biotech', color: 'primary' },
+      'Suprimentos': { title: 'Suprimentos', icon: 'inventory_2', color: 'warning' },
+      'CME': { title: 'CME', icon: 'clean_hands', color: 'info' },
+      'CentroCirurgico': { title: 'Centro Cirúrgico', icon: 'local_hospital', color: 'success' },
+      'Agendamento': { title: 'Agendamento Geral', icon: 'event_available', color: '' }
+    };
+    const c = config[window.currentDepartmentMode] || config['EngClinica'];
+    $('#deptTitle').text(c.title).removeClass().addClass(`text-${c.color}`);
+    $('#deptIcon').text(c.icon);
+  }
+
+  // =================================================================
+  // 3. CARREGAMENTO DE DATAS (Com Botão de Excluir)
+  // =================================================================
+  function loadPatientsDates() {
+    $('#patientsDateChips').html('<div class="spinner-border spinner-border-sm text-secondary"></div>');
+    google.script.run
+      .withSuccessHandler(renderDateChips)
+      .withFailureHandler(err => showToast("Erro datas: " + err.message, false))
+      .getAvailableDates('current');
+  }
+
+  function renderDateChips(dates) {
+    const container = $('#patientsDateChips').empty();
+    if (!dates || !dates.length) {
+      container.html('<small class="text-muted">Nenhuma data ativa.</small>');
+      return;
+    }
+
+    dates.forEach(date => {
+      const wrapper = $('<div class="chip-wrapper"></div>');
+      const isSelected = (date === window.currentPatientsDate);
+      const btnClass = isSelected ? 'btn-primary' : 'btn-outline-secondary';
+      
+      const btn = $(`<button class="btn btn-sm rounded-pill px-3 ${btnClass}">${date}</button>`)
+        .click(() => selectDate(date));
+        
+      const delBadge = $('<div class="chip-delete-badge" title="Excluir"><span class="material-symbols-outlined" style="font-size:12px">close</span></div>')
+        .click((e) => {
+            e.stopPropagation(); 
+            deletePatientsDateUI(date);
+        });
+
+      wrapper.append(btn).append(delBadge);
+      container.append(wrapper);
+    });
+  }
+
+  function selectDate(date) {
+    console.log("📅 Data selecionada:", date);
+    window.currentPatientsDate = date; 
+    renderDateChips([date]); 
+    loadPatientsDates(); 
+    
+    $('#patientsEmpty').hide();
+    $('#patientsContent').hide();
+    showLoadingModal("Carregando...", `Buscando dados de ${window.currentDepartmentMode}`);
+    
+    google.script.run
+      .withSuccessHandler(res => {
+        hideLoadingModal();
+        renderSurgeryList(res);
+        loadNotesForPatientsPage(date);
+      })
+      .withFailureHandler(err => {
+        hideLoadingModal();
+        showToast("Erro: " + err.message, false);
+      })
+      .getPatientsPageData(date);
+  }
+
+  function loadNotesForPatientsPage(date) {
+    google.script.run
+      .withSuccessHandler(notes => {
+         $('#generalNoteTextPatients').val(notes.general || '');
+         $('#dayNoteTextPatients').val(notes.day || '');
+      })
+      .getSectorFooterNotes(date, window.currentDepartmentMode);
+
+    if (window.currentDepartmentMode === 'CentroCirurgico') {
+        google.script.run.withSuccessHandler(stats => {
+             if(stats) {
+               $('.js-cc-uti-geral').val(stats.utiGeral || '');
+               $('.js-cc-uti-ped').val(stats.utiPed || '');
+               $('.js-cc-uti-cardio').val(stats.utiCardio || '');
+             }
+        }).getDailyStats(date);
+    }
+  }
+
+  // =================================================================
+  // =================================================================
+  // 4. RENDERIZAÇÃO DA LISTA (LAYOUT LINEAR E FIXO)
+  // =================================================================
+  function renderSurgeryList(data) {
+      const list = data.lista || [];
+      const metaMap = data.meta || {}; 
+      window.criticalEquipMap = data.criticalEquipment || {}; 
+
+      const container = $('#surgeriesAccordion').empty();
+      $('#recordCount').text(list.length);
+
+      if (window.currentDepartmentMode === 'EngClinica') {
+        $('#engFilterContainer').attr('style', 'display: flex !important;');
+        $('#engFilterGroup').removeClass('d-none');
+      } else {
+        $('#engFilterContainer').attr('style', 'display: flex !important;');
+        $('#engFilterGroup').addClass('d-none');
+      }
+
+      if (list.length === 0) {
+        container.html('<div class="alert alert-light text-center border">Nenhuma cirurgia encontrada.</div>');
+        $('#patientsContent').fadeIn();
+        return;
+      }
+
+      // Reseta Paineis
+      $('#ccDashboardPanel').addClass('d-none');
+      $('#agendDashboardPanel').addClass('d-none');
+
+      // 1. Dashboard Centro Cirúrgico
+      if (window.currentDepartmentMode === 'CentroCirurgico') {
+          $('#ccDashboardPanel').removeClass('d-none');
+          calculateCCStats(list);
+      }
+      
+      // 2. Dashboard Agendamento (NOVO)
+      if (window.currentDepartmentMode === 'Agendamento') {
+          $('#agendDashboardPanel').removeClass('d-none');
+          calculateAgendamentoStats(list);
+      }
+
+      list.forEach((item, index) => {
+        const metaAll = metaMap[item.surgeryId] || {};
+        const namespace = getNamespace();
+        const metaGeral = metaAll['geral'] || {};
+        const metaSetor = { ...metaGeral, ...(metaAll[namespace] || {}) };
+
+        const collapseId = `collapse-${index}`;
+        const specificContent = renderSectorSpecificContent(item, metaSetor);
+        const summaryBadges = generateSummaryBadges(metaSetor);
+
+        // Header Background Logic
+        let headerColorClass = "";
+        let filterStatus = "none";
+        if (window.currentDepartmentMode === 'EngClinica') {
+            const hasAltText = (metaSetor.txtAlteracoes && metaSetor.txtAlteracoes.trim() !== '');
+            const hasConfText = (metaSetor.txtConfirmacoes && metaSetor.txtConfirmacoes.trim() !== '');
+            
+            const isAltPending = hasAltText && (!metaSetor.statusAlteracoes || metaSetor.statusAlteracoes === '');
+            const isConfPending = hasConfText && (!metaSetor.statusConfirmacoes || metaSetor.statusConfirmacoes === '');
+
+            // Has text but not resolved
+            if (isAltPending || isConfPending) {
+                headerColorClass = "bg-warning bg-opacity-25";
+                filterStatus = "pending";
+            } 
+            // Text exists in either, and no pendencies
+            else if (hasAltText || hasConfText) {
+                headerColorClass = "bg-success bg-opacity-25";
+                filterStatus = "resolved";
+            } 
+            // Any Equipment Checked
+            else if (metaSetor.checks && Object.keys(metaSetor.checks).some(k => metaSetor.checks[k])) {
+                headerColorClass = "bg-purple-soft"; // Will define this CSS class
+                filterStatus = "diferenciado";
+            }
+        }
+
+        const html = `
+          <div class="accordion-item mb-2 shadow-sm border-0 surgery-card js-eng-card-filter" 
+              data-surgery-id="${item.surgeryId}" 
+              data-db-id="${item.dbId}"
+              data-eng-status="${filterStatus}">
+              
+            <h2 class="accordion-header">
+              <button class="accordion-button collapsed py-2 shadow-none js-header-btn ${headerColorClass}" type="button" data-bs-toggle="collapse" data-bs-target="#${collapseId}">
+                
+                <div class="d-flex align-items-center w-100 pe-2 text-nowrap">
+                  
+                  <div class="d-flex gap-1 align-items-center" style="width: 190px; min-width: 190px; flex-shrink: 0;">
+                      <span class="badge bg-light border font-monospace">${item.hora}</span>
+                      
+                      <span class="badge bg-light border text-truncate" style="max-width: 135px;" title="${item.sala}">
+                          ${item.sala || '?'}
+                      </span>
+                  </div>
+
+                  <div class="vr mx-2 text-muted opacity-25" style="height: 20px; flex-shrink: 0;"></div>
+
+                  <div class="fw-bold text-truncate me-3" style="width: 22%; min-width: 120px;" title="Cirurgião: ${item.cirurgiao}">
+                    ${item.cirurgiao}
+                  </div>
+
+                  <div class="text-truncate flex-grow-1 me-2" style="min-width: 50px;" title="Paciente: ${item.paciente} (${item.idade || ''})">
+                    <span class="text-primary fw-bold text-uppercase">${item.paciente}</span>
+                    <small class="text-muted ms-1 fw-normal">(${item.idade || ''})</small>
+                  </div>
+
+                  <div class="d-flex align-items-center justify-content-end gap-1 js-header-badges" style="min-width: fit-content; margin-left: auto;">
+                      ${summaryBadges}
+                  </div>
+
+                </div>
+              </button>
+            </h2>
+            
+            <div id="${collapseId}" class="accordion-collapse collapse" data-bs-parent="#surgeriesAccordion">
+              <div class="accordion-body pt-2 pb-3">
+                <div class="mb-3 ps-2 border-start border-3 border-primary">
+                  <div class="small text-muted fw-bold text-uppercase">Procedimento</div>
+                  <div class="fw-bold">${item.procedimento}</div>
+                  ${item.obs ? `<div class="small text-muted mt-1 fst-italic"><span class="material-symbols-outlined align-middle" style="font-size:1rem">info</span> ${item.obs}</div>` : ''}
+                </div>
+                
+                ${specificContent}
+
+                <div class="mt-3 pt-2 border-top">
+                  <label class="form-label small fw-bold text-muted mb-0">Observação Interna [${window.currentDepartmentMode}]</label>
+                  <input type="text" class="form-control form-control-sm js-obs-geral" placeholder="Nota interna..." value="${metaSetor.obsGeral || ''}">
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        container.append(html);
+      });
+
+      $('#patientsContent').fadeIn();
+  }
+  function getNamespace() {
+    const map = { 'EngClinica': 'engenharia', 'Suprimentos': 'suprimentos', 'CME': 'cme', 'CentroCirurgico': 'cc', 'Agendamento': 'agendamento' };
+    return map[window.currentDepartmentMode] || 'geral';
+  }
+
+  // =================================================================
+  // RENDERIZADOR DE CONTEÚDO ESPECÍFICO (CORRIGIDO: COMPATIBILIDADE DE ATRIBUTOS)
+  // =================================================================
+  function renderSectorSpecificContent(item, meta) {
+      const mode = window.currentDepartmentMode;
+      
+      // --- 1. FUNÇÃO HELPER DE ESTILO ---
+      const mkFancyInput = (linkKey, textKey, title, placeholder, colorContext, iconName) => {
+          const isVisible = meta[linkKey] === true;
+          const val = meta[textKey] || '';
+          
+          const borderClass = `border-${colorContext}`;
+          const textClass = `text-${colorContext}`;
+
+          // CORREÇÃO AQUI: Adicionamos tanto 'data-link' quanto 'data-linked-key'
+          // Isso garante que funcione tanto com togglePill quanto com toggleSupply
+          return `
+          <div class="input-reveal-wrapper ${isVisible ? '' : 'd-none'}" 
+              data-link="${linkKey}" 
+              data-linked-key="${linkKey}">
+            <div class="card card-body bg-white shadow-sm border-0 border-start border-4 ${borderClass} p-3 mt-2 animate__animated animate__fadeIn">
+                <div class="d-flex align-items-center mb-2">
+                    <small class="fw-bold text-dark text-uppercase" style="letter-spacing: 0.5px;">
+                        <span class="material-symbols-outlined align-middle ${textClass} me-2" style="font-size:1.2rem">${iconName}</span>
+                        ${title}
+                    </small>
+                </div>
+                <input type="text" class="form-control form-control-sm bg-light border-0 fw-semibold js-dynamic-text" 
+                      data-key="${textKey}" value="${val}" placeholder="${placeholder}">
+            </div>
+          </div>`;
+      };
+
+      // --- 2. BLOCO COMUM (TOPO) ---
+      
+      const mkCommonToggle = (key, label, cls, icon) => {
+          const isActive = meta[key] === true;
+          const iconHtml = icon ? `<span class="material-symbols-outlined" style="font-size:1rem">${icon}</span>` : '';
+          const activeCls = isActive ? cls : '';
+          return `<div class="toggle-pill ${activeCls} me-1 mb-1" onclick="togglePill(this, '${key}', '${cls}')" data-active="${isActive}">
+                    ${iconHtml} ${label}
+                  </div>`;
+      };
+
+      let commonHtml = '<div class="d-flex flex-wrap gap-2 mb-3 pb-2 border-bottom">';
+      commonHtml += mkCommonToggle('isRobotica', 'Robótica', 'active-purple', 'smart_toy');
+      commonHtml += mkCommonToggle('isHibrida', 'Sala Híbrida', 'active-purple', 'radiology');
+      commonHtml += mkCommonToggle('isLatex', 'Látex (+)', 'active-alert', 'warning');
+      commonHtml += mkCommonToggle('isSemFormulario', 'Sem Formulário', 'active-warning', 'description');
+      commonHtml += mkCommonToggle('isCercar', 'Cercar Atend.', 'bg-dark text-white border-dark', 'security');
+      commonHtml += mkCommonToggle('isMatConsig', 'Mat. Consig. Pend.', 'active-warning', 'inventory');
+      commonHtml += '</div>';
+
+      commonHtml += mkFancyInput('isMatConsig', 'txtMatConsig', 'Material Consignado Pendente', 'Descreva o material...', 'warning', 'inventory_2');
+
+      // --- 3. CONTEÚDO ESPECÍFICO ---
+
+      // >>> ENGENHARIA CLÍNICA <<<
+      if (mode === 'EngClinica') {
+          // Usa apenas a lista filtrada de Engenharia
+          const checklist = item.equipamentosEng || []; 
+          let checksHtml = '';
+          if (!checklist.length) checksHtml = '<span class="text-muted small">Sem equipamentos.</span>';
+          else {
+              checklist.forEach(eq => {
+                  const isChecked = (meta.checks && meta.checks[eq] === true);
+                  const critType = window.criticalEquipMap[eq];
+                  let badgeClass = '';
+                  if (critType === 'critico') badgeClass = 'text-danger fw-bold border-danger';
+                  else if (critType === 'alerta') badgeClass = 'text-warning fw-bold border-warning';
+                  
+                  checksHtml += `<div class="form-check form-check-inline mb-1"><input class="form-check-input js-eng-check" type="checkbox" value="${eq}" ${isChecked ? 'checked' : ''} onchange="updateCardHeader(this)"><label class="form-check-label small border rounded px-2 ${badgeClass}">${eq}</label></div>`;
+              });
+          }
+          
+          const locacaoHtml = `
+          <div class="mt-3">
+              <label class="small fw-bold text-primary mb-1"><span class="material-symbols-outlined align-middle fs-6 me-1">local_shipping</span>Obs. Locação (Sairá no PDF)</label>
+              <input type="text" class="form-control form-control-sm bg-light border-0 js-eng-locacao" value="${meta.obsLocacao || ''}" placeholder="Ex: Arco Alugado...">
+          </div>`;
+
+          const alteracoesHtml = `
+          <div class="mt-3 card border-warning border-start border-4 bg-light shadow-sm">
+            <div class="card-body p-2">
+              <label class="small fw-bold text-warning mb-1"><span class="material-symbols-outlined align-middle fs-6 me-1">edit_note</span>Alterações</label>
+              <div class="input-group input-group-sm">
+                <input type="text" class="form-control border-0 js-dynamic-text js-eng-txt-alteracoes" data-key="txtAlteracoes" value="${meta.txtAlteracoes || ''}" placeholder="Detalhes da alteração..." onchange="updateCardHeader(this)" oninput="updateCardHeader(this)">
+                <select class="form-select border-0 js-dynamic-text js-eng-status-alteracoes" data-key="statusAlteracoes" style="max-width: 140px;" onchange="updateCardHeader(this)">
+                  <option value="" ${!meta.statusAlteracoes ? 'selected' : ''}>Pendente...</option>
+                  <option value="Aprovado" ${meta.statusAlteracoes === 'Aprovado' ? 'selected' : ''}>Aprovado</option>
+                  <option value="Reprovado" ${meta.statusAlteracoes === 'Reprovado' ? 'selected' : ''}>Reprovado</option>
+                </select>
+              </div>
+            </div>
+          </div>`;
+
+          const confirmacoesHtml = `
+          <div class="mt-2 card border-info border-start border-4 bg-light shadow-sm">
+            <div class="card-body p-2">
+              <label class="small fw-bold text-info mb-1"><span class="material-symbols-outlined align-middle fs-6 me-1">fact_check</span>Confirmações</label>
+              <div class="input-group input-group-sm">
+                <input type="text" class="form-control border-0 js-dynamic-text js-eng-txt-confirmacoes" data-key="txtConfirmacoes" value="${meta.txtConfirmacoes || ''}" placeholder="Detalhes da confirmação..." onchange="updateCardHeader(this)" oninput="updateCardHeader(this)">
+                <select class="form-select border-0 js-dynamic-text js-eng-status-confirmacoes" data-key="statusConfirmacoes" style="max-width: 140px;" onchange="updateCardHeader(this)">
+                  <option value="" ${!meta.statusConfirmacoes ? 'selected' : ''}>Pendente...</option>
+                  <option value="Sim" ${meta.statusConfirmacoes === 'Sim' ? 'selected' : ''}>Sim</option>
+                  <option value="Não" ${meta.statusConfirmacoes === 'Não' ? 'selected' : ''}>Não</option>
+                </select>
+              </div>
+            </div>
+          </div>`;
+
+          return commonHtml + `<div class="card border-0 shadow-sm mb-2"><div class="card-body p-2">${checksHtml}</div></div>` + locacaoHtml + alteracoesHtml + confirmacoesHtml;
+      }
+
+      // >>> SUPRIMENTOS <<<
+      if (mode === 'Suprimentos') {
+          const mkSupBtn = (key, label, cls) => {
+              const isActive = meta[key] === true;
+              const activeCls = isActive ? cls : '';
+              return `<button type="button" class="supplies-toggle-btn ${activeCls}" data-key="${key}" onclick="toggleSupply(this, '${key}')">${label}</button>`;
+          };
+
+          const transplanteHtml = `
+          <div class="input-reveal-wrapper ${meta['isTransplante']===true?'':'d-none'}" data-linked-key="isTransplante">
+            <div class="card card-body bg-white shadow-sm border-0 border-start border-4 border-primary p-3 mt-2 animate__animated animate__fadeIn" style="border-color: #6f42c1 !important;">
+                <div class="d-flex align-items-center mb-2">
+                    <small class="fw-bold text-dark text-uppercase" style="letter-spacing: 0.5px;">
+                        <span class="material-symbols-outlined align-middle me-2" style="font-size:1.2rem; color: #6f42c1;">vital_signs</span>
+                        Detalhes do Transplante
+                    </small>
+                </div>
+                <div class="row g-2">
+                  <div class="col-6">
+                      <select class="form-select form-select-sm bg-light border-0 fw-semibold js-sup-select" data-key="selTransplanteOrgao">
+                          <option value="" ${!meta['selTransplanteOrgao']?'selected':''}>Selecione Órgão...</option>
+                          <option value="Hepático" ${meta['selTransplanteOrgao']==='Hepático'?'selected':''}>Hepático</option>
+                          <option value="Renal" ${meta['selTransplanteOrgao']==='Renal'?'selected':''}>Renal</option>
+                          <option value="Cardíaco" ${meta['selTransplanteOrgao']==='Cardíaco'?'selected':''}>Cardíaco</option>
+                          <option value="Córnea" ${meta['selTransplanteOrgao']==='Córnea'?'selected':''}>Córnea</option>
+                          <option value="Pulmão" ${meta['selTransplanteOrgao']==='Pulmão'?'selected':''}>Pulmão</option>
+                          <option value="Pâncreas" ${meta['selTransplanteOrgao']==='Pâncreas'?'selected':''}>Pâncreas</option>
+                      </select>
+                  </div>
+                  <div class="col-6">
+                      <select class="form-select form-select-sm bg-light border-0 fw-semibold js-sup-select" data-key="selTransplantePapel">
+                          <option value="" ${!meta['selTransplantePapel']?'selected':''}>Selecione Papel...</option>
+                          <option value="Doador" ${meta['selTransplantePapel']==='Doador'?'selected':''}>Doador</option>
+                          <option value="Receptor" ${meta['selTransplantePapel']==='Receptor'?'selected':''}>Receptor</option>
+                      </select>
+                  </div>
+                </div>
+            </div>
+          </div>`;
+
+          const convenioData = meta['convenioData'] || { plan: '', other: '', items: [] };
+          const plans = ['Bradesco Saúde S/A', 'Sul América Saúde S/A', 'Unafisco Saude', 'Porto Seguro - Seguro Saúde S/A', 'Grupo Amil', 'Omint Serviços de Saúde LTDA', 'Unimed Seguros Saúde S/A', 'Outro'];
+          
+          let itemsHtml = '';
+          if (convenioData.items && convenioData.items.length > 0) {
+              convenioData.items.forEach((it, idx) => {
+                  itemsHtml += window.buildConvenioItemRow(idx, it.item, it.status);
+              });
+          }
+
+          const convenioHtml = `
+          <div class="input-reveal-wrapper ${meta['isPendConv']===true?'':'d-none'}" data-linked-key="isPendConv">
+            <div class="card card-body bg-white shadow-sm border-0 border-start border-4 border-warning p-3 mt-2 animate__animated animate__fadeIn">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <small class="fw-bold text-dark text-uppercase" style="letter-spacing: 0.5px;">
+                        <span class="material-symbols-outlined align-middle text-warning me-2" style="font-size:1.2rem">health_and_safety</span>
+                        Convênio e Materiais
+                    </small>
+                </div>
+                <div class="mb-3">
+                    <select class="form-select form-select-sm js-conv-plan bg-light border-0 fw-semibold" onchange="toggleConvenioOther(this)">
+                        <option value="">Selecione o Convênio...</option>
+                        ${plans.map(p => `<option value="${p}" ${convenioData.plan === p ? 'selected' : ''}>${p}</option>`).join('')}
+                    </select>
+                    <input type="text" class="form-control form-control-sm mt-2 js-conv-other ${convenioData.plan === 'Outro' ? '' : 'd-none'}" 
+                          placeholder="Digite o nome do convênio..." value="${convenioData.other || ''}">
+                </div>
+                <div class="convenio-items-container d-flex flex-column gap-2">
+                    ${itemsHtml}
+                </div>
+                <button type="button" class="btn btn-sm btn-light w-100 text-muted border-0 mt-3 hover-shadow" onclick="addConvenioItem(this)" style="border: 1px dashed #ccc !important;">
+                    <span class="material-symbols-outlined align-middle fs-6">add_circle</span> Adicionar Material
+                </button>
+            </div>
+          </div>`;
+
+          const isChild = isPediatric(item.idade);
+          const criancaHtml = isChild ? `
+          <div class="input-reveal-wrapper ${meta['isCrianca']===true?'':'d-none'}" data-linked-key="isCrianca">
+            <div class="card card-body bg-white shadow-sm border-0 border-start border-4 border-info p-3 mt-2 animate__animated animate__fadeIn">
+                <div class="d-flex align-items-center mb-2">
+                    <small class="fw-bold text-dark text-uppercase" style="letter-spacing: 0.5px;">
+                        <span class="material-symbols-outlined align-middle text-info me-2" style="font-size:1.2rem">child_friendly</span>
+                        Necessidade Pediátrica
+                    </small>
+                </div>
+                <select class="form-select form-select-sm bg-light border-0 fw-semibold js-sup-select" data-key="selCriancaTipo">
+                    <option value="">Selecione o tipo...</option>
+                    <option value="Carro Baby" ${meta['selCriancaTipo']==='Carro Baby'?'selected':''}>Carro Baby</option>
+                    <option value="Kit Baby" ${meta['selCriancaTipo']==='Kit Baby'?'selected':''}>Kit Baby</option>
+                </select>
+            </div>
+          </div>` : '';
+
+          return commonHtml + `
+          <div class="d-flex flex-wrap gap-2 mb-2">
+              ${mkSupBtn('isLocacao','Locação','active-loc')} 
+              ${mkSupBtn('isCardiaca','Cardíaca','active-cardio')} 
+              ${mkSupBtn('isCompra','Compra','active-compra')} 
+              ${mkSupBtn('isValidacao','Validação','active-val')} 
+              ${mkSupBtn('isPendConv','Pend. Conv.','active-warning')} 
+              ${mkSupBtn('isTransplante','Transplante','active-transplante')}
+              ${mkSupBtn('isPendente','Mat. Pend.','active-pend')} 
+              ${isChild ? mkSupBtn('isCrianca','Criança','active-info') : ''}
+          </div>
+
+          ${mkFancyInput('isLocacao', 'txtLocacao', 'Detalhes da Locação', 'Especifique fornecedor e item...', 'primary', 'local_shipping')} 
+          ${mkFancyInput('isCompra', 'txtCompra', 'Detalhes da Compra Direta', 'Especifique o item...', 'warning', 'shopping_cart')} 
+          ${mkFancyInput('isValidacao', 'txtValidacao', 'Material para Validação', 'O que precisa ser validado?', 'success', 'check_circle')}
+          ${mkFancyInput('isPendente', 'txtPendente', 'Material Pendente (Crítico)', 'Descreva a pendência...', 'danger', 'error_outline')}
+          
+          ${convenioHtml}
+          ${transplanteHtml}
+          ${criancaHtml}
+          
+          ${checkBabyAge(item.idade)}
+          `;
+      }
+
+      // >>> AGENDAMENTO <<<
+      if (mode === 'Agendamento') {
+          const mkAgendBtn = (key, label, cls, icon) => mkCommonToggle(key, label, cls, icon);
+          
+          return commonHtml + `
+          <div class="d-flex flex-wrap gap-2 mb-2">
+              ${mkAgendBtn('isFP', 'Formulário Pendente (FP)', 'active-warning', 'assignment_late')}
+              ${mkAgendBtn('isNotorio', 'Paciente Notório / A Saber', 'active-info', 'stars')}
+          </div>
+          
+          ${mkFancyInput('isFP', 'txtFP', 'Qual Formulário Pendente?', 'Ex: Consentimento, Avaliação...', 'warning', 'assignment_late')}
+          ${mkFancyInput('isNotorio', 'txtNotorio', 'Detalhes do Paciente Notório', 'Informações relevantes...', 'info', 'stars')}
+          `;
+      }
+
+      // >>> CME <<<
+      if (mode === 'CME') {
+        let checksHtml = '';
+        // Usa apenas a lista filtrada de CME
+        (item.equipamentosCme||[]).forEach(eq => {
+          const isChecked = (meta.checks && meta.checks[eq] === true);
+          checksHtml += `<div class="form-check form-check-inline mb-1"><input class="form-check-input js-cme-check" type="checkbox" value="${eq}" ${isChecked ? 'checked' : ''}><label class="form-check-label small border rounded px-2">${eq}</label></div>`;
+        });
+        return commonHtml + `<div class="card border-0 bg-white shadow-sm mb-2"><div class="card-body p-2"><h6 class="small fw-bold text-muted mb-2">Equipamentos OPME/CME</h6>${checksHtml || '<small class="text-muted">Vazio.</small>'}</div></div>`;
+      }
+
+      // >>> CENTRO CIRÚRGICO <<<
+      if (mode === 'CentroCirurgico') {
+        return commonHtml + '<div class="text-muted small fst-italic mt-2">Utilize o painel superior para gestão de leitos e visão macro.</div>';
+      }
+
+      return commonHtml;
+  }
+
+
+  // =================================================================
+  // =================================================================
+  // 5. SALVAMENTO (REATORADO PARA DIRTY TRACKING)
+  // Função PRINCIPAL de Salvamento (Manual ou Automática)
+  // Agora envia APENAS o que mudou (Differential Saving) para evitar conflitos.
+  // =================================================================
+  window.hasPendingAutoSave = false; // Flag para retry
+
+  window.saveAllPatientsData = function(isAutoSave = false) {
+    
+    // 1. REGRA DE OURO: Se for manual, CANCELA qualquer auto-save pendente
+    if (autoSaveTimer) {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = null;
+    }
+
+    // 2. SEMÁFORO: Se já estiver salvando, impede nova chamada mas marca pendência
+    if (isGlobalSaving) {
+        console.log("Bloqueado: Um salvamento já está em andamento. Agendando retry...");
+        window.hasPendingAutoSave = true; // Marca para tentar de novo logo após terminar
+        return; 
+    }
+
+    // Validação Básica
+    if (!window.currentPatientsDate) {
+        if(!isAutoSave && typeof showToast === 'function') showToast("Selecione uma data primeiro!", false);
+        return;
+    }
+    
+    // 3. CAPTURA OS ELEMENTOS SUJOS (SNAPSHOT)
+    // Precisamos capturar a lista exata de elementos que vamos enviar para limpar a classe só deles depois
+    const $dirtyElements = $('.is-dirty');
+
+    // Se não tiver nada sujo, não precisa salvar (a menos que seja salvamento manual forçado, aí pode ser que queira garantir)
+    // Mas para auto-save, retorna.
+    if ($dirtyElements.length === 0 && isAutoSave) {
+        updateAutoSaveUI('saved');
+        return;
+    }
+
+    // 4. TRAVA O SISTEMA
+    isGlobalSaving = true;
+    window.hasPendingAutoSave = false; // Reseta flag pois estamos começando agora
+
+    // Configuração Visual
+    const btn = document.getElementById('btn-save-global'); 
+    const originalText = btn ? btn.innerHTML : 'SALVAR';
+
+    if (isAutoSave) {
+        updateAutoSaveUI('saving'); 
+    } else {
+        if(btn) {
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Salvando...';
+            btn.classList.add('disabled');
+        }
+    }
+
+    // --- COLETA DIFERENCIAL DE DADOS ---
+    const updatesMap = {}; 
+    const mode = window.currentDepartmentMode;
+    let hasChanges = false;
+
+    // A. Processa Elementos Sujos dentro dos Cards
+    $dirtyElements.each(function() {
+        const $el = $(this);
+        const $card = $el.closest('.surgery-card');
+        
+        // Se estiver dentro de um card, processa update de cirurgia
+        if ($card.length > 0) {
+            const sId = $card.attr('data-surgery-id');
+            if (sId) {
+                if (!updatesMap[sId]) updatesMap[sId] = {};
+
+                // Extrai valor dependendo do tipo
+                let key = $el.attr('data-key');
+                let val = null;
+
+                if ($el.hasClass('supplies-toggle-btn') || $el.hasClass('toggle-pill')) {
+                    // Botões Toggle
+                    // Importante: Lê o estado visual atual
+                    val = $el.hasClass('active-loc') || $el.hasClass('active-cardio') ||
+                          $el.hasClass('active-compra') || $el.hasClass('active-val') ||
+                          $el.hasClass('active-pend') || $el.hasClass('bg-dark') ||
+                          $el.hasClass('active-transplante') || $el.hasClass('active-warning') ||
+                          $el.hasClass('active-info') || $el.hasClass('active-purple') ||
+                          $el.hasClass('active-alert');
+
+                    // Se não achou key no attr, tenta pegar do onclick (fallback legado)
+                    if (!key) {
+                        const match = ($el.attr('onclick') || '').match(/'([^']+)'/);
+                        if (match) key = match[1];
+                    }
+                } else if ($el.is(':checkbox')) {
+                    // Checkboxes (Eng/CME)
+                    // Engenharia e CME salvam o objeto 'checks' inteiro se qualquer um mudar?
+                    // Sim, o back-end espera 'checks' como objeto.
+                    // Então se UM check mudou, precisamos enviar o estado ATUAL de todos os checks daquele card.
+                    if (mode === 'EngClinica' || mode === 'CME') {
+                        key = 'checks';
+                        const checkClass = mode === 'EngClinica' ? '.js-eng-check' : '.js-cme-check';
+                        const checksObj = {};
+                        $card.find(checkClass + ':checked').each(function(){ checksObj[$(this).val()] = true; });
+                        val = checksObj;
+                    }
+                } else if ($el.hasClass('js-obs-geral')) {
+                    key = 'obsGeral';
+                    val = $el.val();
+                } else if ($el.hasClass('js-eng-locacao')) {
+                    key = 'obsLocacao';
+                    val = $el.val();
+                } else if ($el.is('input') || $el.is('select') || $el.is('textarea')) {
+                    // Inputs genéricos (txtLocacao, etc)
+                    val = $el.val();
+                }
+
+                if (key) {
+                    updatesMap[sId][key] = val;
+                    hasChanges = true;
+                }
+            }
+        }
+    });
+
+    // B. Processa Stats do Centro Cirúrgico (Se algum mudou, envia todos)
+    let statsCC = null;
+    if (mode === 'CentroCirurgico') {
+        // Verifica se algum input de stats está sujo
+        const dirtyStats = $dirtyElements.filter('.js-cc-uti-geral, .js-cc-uti-ped, .js-cc-uti-cardio');
+        if (dirtyStats.length > 0) {
+            statsCC = {
+                utiGeral: $('.js-cc-uti-geral').val() || 0,
+                utiPed: $('.js-cc-uti-ped').val() || 0,
+                utiCardio: $('.js-cc-uti-cardio').val() || 0
+            };
+            hasChanges = true;
+        }
+    }
+
+    // C. Processa Notas Globais
+    // Se mudou, envia. Se não, envia undefined (servidor ignora)
+    let genNote = undefined;
+    let dayNote = undefined;
+
+    if ($('#generalNoteTextPatients').hasClass('is-dirty')) {
+        genNote = $('#generalNoteTextPatients').val();
+        hasChanges = true;
+    }
+    if ($('#dayNoteTextPatients').hasClass('is-dirty')) {
+        dayNote = $('#dayNoteTextPatients').val();
+        hasChanges = true;
+    }
+
+    // Monta Payload apenas com o necessário
+    const payload = {};
+    if (Object.keys(updatesMap).length > 0) payload.updatesMap = updatesMap;
+    if (statsCC) payload.statsCC = statsCC;
+    if (genNote !== undefined) payload.genNote = genNote;
+    if (dayNote !== undefined) payload.dayNote = dayNote;
+
+    // Se for manual, envia notas mesmo se não estiverem sujas (para garantir consistência em save forçado)
+    if (!isAutoSave && !hasChanges) {
+        // Se o usuário clicou Salvar mas não tem nada sujo, força envio das notas atuais
+        // Isso é útil se o estado "dirty" se perdeu mas o usuário quer garantir
+        /* Opcional: payload.genNote = ... */
+    }
+
+    // --- ENVIO AO BACKEND ---
+    google.script.run
+        .withSuccessHandler(() => {
+            isGlobalSaving = false;
+
+            // 5. LIMPEZA DOS SUJOS: Remove classe apenas dos que capturamos no início
+            $dirtyElements.removeClass('is-dirty');
+
+            if (isAutoSave) {
+                updateAutoSaveUI('saved');
+            } else {
+                if(typeof hideLoadingModal === 'function') hideLoadingModal();
+                if(btn) {
+                    btn.innerHTML = originalText;
+                    btn.classList.remove('disabled');
+                }
+                if(typeof showToast === 'function') showToast("✅ Salvo com sucesso!", true);
+                updateAutoSaveUI('saved');
+            }
+
+            // 6. RETRY SE NECESSÁRIO
+            if (window.hasPendingAutoSave) {
+                console.log("Processando alterações pendentes...");
+                triggerAutoSave(100); // Dispara logo
+            }
+        })
+        .withFailureHandler(err => {
+            isGlobalSaving = false;
+            // NÃO remove is-dirty em caso de erro, para tentar de novo na próxima
+
+            if (isAutoSave) {
+                updateAutoSaveUI('error');
+                console.error("Erro AutoSave:", err);
+            } else {
+                if(typeof hideLoadingModal === 'function') hideLoadingModal();
+                if(btn) {
+                    btn.innerHTML = originalText;
+                    btn.classList.remove('disabled');
+                }
+                alert("Erro ao salvar: " + err.message);
+            }
+        })
+        .savePatientsPageBatch(window.currentPatientsDate, payload, mode);
+  };
+
+  // =================================================================
+  // FUNÇÕES DE TOGGLE CORRIGIDAS (ROBUSTAS)
+  // =================================================================
+
+  window.toggleSupply = function(btn, key) {
+    const $btn = $(btn);
+    
+    // MARCA COMO SUJO (Dirty Tracking)
+    $btn.addClass('is-dirty');
+
+    // Mapa de classes visuais
+    const colorMap = {
+      'isLocacao': 'active-loc',
+      'isCardiaca': 'active-cardio',
+      'isCompra': 'active-compra',
+      'isValidacao': 'active-val',
+      'isPendente': 'active-pend',
+      'isCercar': 'bg-dark text-white',
+      'isTransplante': 'active-transplante',
+      'isPendConv': 'active-warning',
+      'isCrianca': 'active-info'
+    };
+    const activeClass = colorMap[key];
+    
+    // 1. VERDADE ABSOLUTA: Olha se a classe visual existe.
+    // Se tem a classe, está ativo -> deve desativar.
+    // Se não tem, está inativo -> deve ativar.
+    const isCurrentlyActive = $btn.hasClass(activeClass);
+    const shouldBeActive = !isCurrentlyActive; // Inverte o estado
+
+    // 2. APLICA O NOVO ESTADO
+    if (shouldBeActive) {
+      // ATIVAR
+      $btn.addClass(activeClass);
+      $btn.attr('data-active', 'true'); // Atualiza HTML
+      $btn.data('active', true);        // Atualiza Cache
+      
+      // Procura o input (suporta tanto data-link quanto data-linked-key para compatibilidade)
+      const $wrapper = findInputWrapper($btn, key);
+      $wrapper.removeClass('d-none').find('input, select').first().focus();
+      
+    } else {
+      // DESATIVAR
+      $btn.removeClass(activeClass);
+      $btn.attr('data-active', 'false');
+      $btn.data('active', false);
+      
+      const $wrapper = findInputWrapper($btn, key);
+      $wrapper.addClass('d-none');
+    }
+    
+    // 3. Atualiza ícones do cabeçalho
+    updateCardHeader(btn);
+    
+    // 4. Salva Automaticamente
+    if (typeof triggerAutoSave === 'function') triggerAutoSave(500);
+  };
+
+  window.togglePill = function(el, key, activeClass) {
+    const $el = $(el);
+    
+    // MARCA COMO SUJO (Dirty Tracking)
+    $el.addClass('is-dirty');
+
+    // Mesma lógica baseada na classe visual
+    const isCurrentlyActive = $el.hasClass(activeClass);
+    const shouldBeActive = !isCurrentlyActive;
+    
+    if (shouldBeActive) {
+      $el.addClass(activeClass);
+      $el.attr('data-active', 'true');
+      $el.data('active', true);
+      
+      const $wrapper = findInputWrapper($el, key);
+      $wrapper.removeClass('d-none').find('input').first().focus();
+      
+    } else {
+      $el.removeClass(activeClass);
+      $el.attr('data-active', 'false');
+      $el.data('active', false);
+      
+      const $wrapper = findInputWrapper($el, key);
+      $wrapper.addClass('d-none');
+    }
+    
+    updateCardHeader(el);
+
+    if (typeof triggerAutoSave === 'function') triggerAutoSave(500);
+  };
+
+  // Função auxiliar para encontrar o input independente do nome do atributo (Correção do Bug)
+  function findInputWrapper($el, key) {
+      const container = $el.closest('.accordion-body');
+      // Tenta encontrar por data-link OU data-linked-key
+      let $target = container.find(`.input-reveal-wrapper[data-link="${key}"]`);
+      if ($target.length === 0) {
+          $target = container.find(`.input-reveal-wrapper[data-linked-key="${key}"]`);
+      }
+      return $target;
+  }
+
+  function calculateCCStats(list) {
+    let c8=0, c9=0, cp=0;
+    list.forEach(i => {
+        const h = parseInt(i.hora.split(':')[0], 10);
+        if(h<8) c8++; if(h<9) c9++;
+        if(i.idade && (i.idade.includes('mes') || (i.idade.includes('anos') && parseInt(i.idade)<18))) cp++;
+    });
+    $('#ccCount8h').text(c8); $('#ccCount9h').text(c9); $('#ccCountPed').text(cp);
+  }
+  
+// Função para calcular estatísticas do Agendamento
+  function calculateAgendamentoStats(list) {
+      let morningCount = 0;
+      let dayTotal = 0;
+
+      list.forEach(item => {
+          // Total do Dia: Conta tudo (sem filtro)
+          dayTotal++;
+
+          if (!item.hora) return;
+          
+          // Extração robusta de hora e minuto (suporta '07:30', '7h30', '07.30', '7 30')
+          const match = String(item.hora).trim().match(/^(\d{1,2})\D*(\d{0,2})/);
+
+          if (!match) return;
+
+          const h = parseInt(match[1], 10);
+          const m = parseInt(match[2] || '0', 10); // Se não tiver minuto, assume 0
+
+          if (isNaN(h)) return;
+
+          // Considera cirurgias até 09:59 (hora < 10)
+          if (h < 10) {
+              // Regra de Exclusão: 07:01 até 07:05
+              if (h === 7 && m >= 1 && m <= 5) {
+                  return;
+              }
+              morningCount++;
+          }
+      });
+
+      // Atualiza a tela com animação suave
+      updateCounter('#agendCountTotal', morningCount);
+      updateCounter('#agendCountDayTotal', dayTotal);
+
+      // Atualiza cores dinamicamente (Apenas para o Matinal)
+      const card = $('#agendCountCard');
+      const text = $('#agendCountTotal');
+      const totalCount = morningCount; // Mantém a lógica de cor baseada no volume matinal
+
+      // Reseta classes
+      card.removeClass('border-primary border-warning border-danger');
+      text.removeClass('text-primary text-warning text-danger');
+
+      if (totalCount > 26) {
+          card.addClass('border-danger');
+          text.addClass('text-danger');
+      } else if (totalCount >= 24) {
+          card.addClass('border-warning');
+          text.addClass('text-warning');
+      } else {
+          card.addClass('border-primary');
+          text.addClass('text-primary');
+      }
+  }
+
+  // Helper simples para animar números (opcional, apenas visual)
+  function updateCounter(selector, value) {
+      const el = $(selector);
+      el.text(value);
+      // Se quiser destacar visualmente quando não for zero:
+      if (value > 0) el.removeClass('text-muted').addClass('fw-bold');
+  }
+
+  function isPediatric(s) { if(!s) return false; return s.includes('mes') || (s.includes('ano') && parseInt(s) <= 18); }
+  function checkBabyAge(s) { if(!s) return ''; const n = parseInt(s); if(s.includes('mes') || (s.includes('ano') && n <= 3)) return `<div class="alert alert-info py-1 px-2 small mt-2 mb-0 d-inline-block">👶 Paciente Infantil (${s})</div>`; return ''; }
+  
+  window.deleteAllPatientsDatesUI = function() {
+      if(!confirm("Limpar todas as datas da visão?")) return;
+      if(typeof showLoadingModal === 'function') showLoadingModal("Limpando...");
+      google.script.run.withSuccessHandler(() => {
+          if(typeof hideLoadingModal === 'function') hideLoadingModal();
+          window.currentPatientsDate = null;
+          loadPatientsDates();
+          $('#patientsContent').hide(); $('#patientsEmpty').show();
+      }).deleteAllActiveDatesFromDb();
+  };
+  
+  window.deletePatientsDateUI = function(d) {
+      if(!confirm(`Remover dia ${d}?`)) return;
+      google.script.run.withSuccessHandler(() => {
+          if(window.currentPatientsDate === d) {
+              window.currentPatientsDate = null;
+              $('#patientsContent').hide(); $('#patientsEmpty').show();
+          }
+          loadPatientsDates();
+      }).deleteDateFromDb(d);
+  };
+  
+  // =================================================================
+  // ATUALIZAÇÃO EM TEMPO REAL DO CABEÇALHO
+  // =================================================================
+  window.updateCardHeader = function(elementInsideCard) {
+      // Restore specific filter setting when card updates to immediately hide if no longer pending
+      const $card = $(elementInsideCard).closest('.surgery-card');
+      const $badgeContainer = $card.find('.js-header-badges');
+      
+      // Reconstrói o objeto 'meta' lendo o DOM atual do card
+      const meta = {};
+
+      // 1. Lê Toggles (Botões)
+      $card.find('.toggle-pill, .supplies-toggle-btn').each(function() {
+          const $btn = $(this);
+          // Tenta pegar a chave do data-key ou extrair do onclick
+          let key = $btn.attr('data-key');
+          if (!key) {
+              const match = ($btn.attr('onclick') || '').match(/'([^']+)'/);
+              if (match) key = match[1];
+          }
+          
+          if (key) {
+              // Verifica se está ativo pelo data-active (mais confiável)
+              meta[key] = $btn.data('active') === true;
+          }
+      });
+
+      // 2. Lê Checkboxes
+      const checks = {};
+      let hasChecks = false;
+      $card.find('.js-eng-check:checked, .js-cme-check:checked').each(function() {
+          checks[$(this).val()] = true;
+          hasChecks = true;
+      });
+      if (hasChecks) meta.checks = checks;
+
+      // 3. Lê Inputs de Texto (para o ícone de balão)
+      // Mapeia classes/data-keys para as propriedades esperadas pelo generateSummaryBadges
+      const obsGeral = $card.find('.js-obs-geral').val();
+      if (obsGeral) meta.obsGeral = obsGeral;
+
+      const obsLoc = $card.find('.js-eng-locacao').val();
+      if (obsLoc) meta.obsLocacao = obsLoc;
+
+      $card.find('.js-sup-text, .js-dynamic-text, .js-conv-other').each(function() {
+          const val = $(this).val();
+          const key = $(this).attr('data-key') || ($(this).hasClass('js-conv-other') ? 'other' : '');
+          if (val !== undefined && key) meta[key] = val;
+      });
+      
+      // Explicitly capture Engenharia Clínica new fields just in case they lack the specific classes above
+      const txtAlt = $card.find('.js-eng-txt-alteracoes').val();
+      if (txtAlt !== undefined) meta.txtAlteracoes = txtAlt;
+      
+      const statusAlt = $card.find('.js-eng-status-alteracoes').val();
+      if (statusAlt !== undefined) meta.statusAlteracoes = statusAlt;
+      
+      const txtConf = $card.find('.js-eng-txt-confirmacoes').val();
+      if (txtConf !== undefined) meta.txtConfirmacoes = txtConf;
+      
+      const statusConf = $card.find('.js-eng-status-confirmacoes').val();
+      if (statusConf !== undefined) meta.statusConfirmacoes = statusConf;
+      
+      // Convênio (Verifica se tem itens na lista)
+      if ($card.find('.convenio-row').length > 0) {
+          // Apenas para ativar o ícone de 'chat' se necessário, 
+          // ou se você quiser criar uma badge específica para itens, pode adicionar lógica aqui.
+      }
+
+      // Regenera o HTML das badges
+      const newHtml = generateSummaryBadges(meta);
+      
+      // Atualiza na tela com efeito suave
+      $badgeContainer.html(newHtml);
+
+      // --- LOGIC FOR HEADER COLOR IN ENGENHARIA CLÍNICA ---
+      if (window.currentDepartmentMode === 'EngClinica') {
+          const $btn = $card.find('.js-header-btn');
+          $btn.removeClass('bg-warning bg-opacity-25 bg-success bg-opacity-25 bg-purple-soft');
+          
+          const hasAltText = (meta.txtAlteracoes && meta.txtAlteracoes.trim() !== '');
+          const hasConfText = (meta.txtConfirmacoes && meta.txtConfirmacoes.trim() !== '');
+          
+          const isAltPending = hasAltText && (!meta.statusAlteracoes || meta.statusAlteracoes === '');
+          const isConfPending = hasConfText && (!meta.statusConfirmacoes || meta.statusConfirmacoes === '');
+
+          let filterStatus = "none";
+          if (isAltPending || isConfPending) {
+              $btn.addClass('bg-warning bg-opacity-25');
+              filterStatus = "pending";
+          } else if (hasAltText || hasConfText) {
+              $btn.addClass('bg-success bg-opacity-25');
+              filterStatus = "resolved";
+          } else if (meta.checks && Object.keys(meta.checks).some(k => meta.checks[k])) {
+              $btn.addClass('bg-purple-soft');
+              filterStatus = "diferenciado";
+          }
+
+          $card.attr('data-eng-status', filterStatus);
+
+          // Apply current filter right away if active
+          const currentFilter = $('input[name="engFilter"]:checked').val();
+          if (currentFilter === 'pending') {
+              if (filterStatus === 'pending') {
+                  $card.show();
+              } else {
+                  $card.hide();
+              }
+          }
+      }
+  };
+
+  // =================================================================
+  // HELPER: GERA BADGES DE RESUMO (CORES SINCRONIZADAS + ÍCONE CORRIGIDO)
+  // =================================================================
+  function generateSummaryBadges(meta) {
+      let html = '';
+      
+      const badge = (text, customClass, icon) => {
+          const ico = icon ? `<span class="material-symbols-outlined align-middle me-1" style="font-size:0.75rem">${icon}</span>` : '';
+          return `<span class="badge badge-custom ${customClass} d-flex align-items-center me-1 mb-1" style="font-size: 0.65rem; padding: 4px 6px;">${ico}${text}</span>`;
+      };
+
+      // --- 1. Botões Comuns ---
+      if (meta.isRobotica)      html += badge('Robótica', 'badge-purple', 'smart_toy');
+      if (meta.isHibrida)       html += badge('Híbrida', 'badge-purple', 'radiology');
+      if (meta.isLatex)         html += `<span class="badge bg-danger text-white border border-danger me-1 mb-1 animate__animated animate__pulse animate__infinite" style="font-size: 0.65rem; padding: 4px 6px;">LÁTEX</span>`;
+      if (meta.isCercar)        html += badge('Cercar', 'badge-dark-custom', 'security');
+      if (meta.isSemFormulario) html += badge('S/ Form', 'badge-warning-custom', 'description');
+      if (meta.isMatConsig)     html += badge('Consig.', 'badge-warning-custom', 'inventory');
+
+      // --- 2. Específicos ---
+      if (meta.isCardiaca)      html += badge('Cardio', 'badge-cardio', 'favorite');
+      if (meta.isTransplante)   html += badge('Transplante', 'badge-transplante', 'vital_signs');
+      if (meta.isPendConv)      html += badge('Convênio', 'badge-warning-custom', 'assignment_late');
+      if (meta.isCompra)        html += badge('Compra', 'badge-warning-custom', 'shopping_cart');
+      if (meta.isLocacao)       html += badge('Locação', 'badge-loc', 'local_shipping');
+      if (meta.isValidacao)     html += badge('Validar', 'badge-val', 'check_circle');
+      if (meta.isPendente)      html += badge('Mat. Pend.', 'badge-dark-custom', 'error');
+      if (meta.isCrianca)       html += badge('Criança', 'badge-loc', 'child_care');
+      if (meta.isNotorio)       html += badge('Notório', 'badge-loc', 'stars');
+      if (meta.isFP)            html += badge('FP', 'badge-warning-custom', 'assignment_late');
+
+      // --- 3. Contagem de Equipamentos ---
+      if (meta.checks) {
+          const count = Object.keys(meta.checks).filter(k => meta.checks[k]).length;
+          if (count > 0) {
+              html += badge(`${count} Equip.`, 'bg-secondary-subtle text-dark border-secondary-subtle');
+          }
+      }
+
+      // --- 4. Indicador de Observação (CORRIGIDO) ---
+      // Agora verifica APENAS a "Observação Interna" (obsGeral) e "Obs. Locação" (obsLocacao).
+      // Ignora os detalhes dos botões (txtLocacao, txtCompra, etc) pois eles já têm badges visuais acima.
+      
+      const hasNote = (meta.obsGeral && meta.obsGeral.trim() !== "") || 
+                      (meta.obsLocacao && meta.obsLocacao.trim() !== "");
+      
+      if (hasNote) {
+          html += `<span class="badge bg-light text-primary border border-primary me-1 mb-1" title="Possui observação interna" style="font-size: 0.65rem; padding: 4px 6px;"><span class="material-symbols-outlined align-middle" style="font-size:0.8rem">chat</span></span>`;
+      }
+
+      return html;
+  }
+
+  // --- FUNÇÕES AUXILIARES DE CONVÊNIO ---
+
+  // Gera o HTML de uma linha de material (UI Melhorada)
+  window.buildConvenioItemRow = function(index, itemVal, statusVal) {
+      // Cores dos status para feedback visual
+      const statusColor = {
+          'EM ANÁLISE': 'text-warning',
+          'APROVADO': 'text-success',
+          'REPROVADO': 'text-danger'
+      };
+      
+      // Ajuste de largura: mudamos de max-width: 110px para width: 140px fixo e flex-shrink-0
+      return `
+      <div class="input-group input-group-sm convenio-row animate__animated animate__fadeIn">
+          
+          <input type="text" class="form-control js-conv-item-name border-end-0" 
+                 placeholder="Descrição do material..." 
+                 value="${itemVal || ''}"
+                 style="background-color: #fff;">
+          
+          <select class="form-select js-conv-item-status fw-bold border-start-0 ${statusColor[statusVal] || ''}" 
+                  style="max-width: 140px; flex: 0 0 140px; background-color: #f8f9fa;" 
+                  onchange="updateStatusColor(this)">
+              <option value="EM ANÁLISE" ${statusVal === 'EM ANÁLISE' ? 'selected' : ''}>EM ANÁLISE</option>
+              <option value="APROVADO" ${statusVal === 'APROVADO' ? 'selected' : ''}>APROVADO</option>
+              <option value="REPROVADO" ${statusVal === 'REPROVADO' ? 'selected' : ''}>REPROVADO</option>
+          </select>
+          
+          <button class="btn btn-outline-light text-danger border-start-0 border-secondary-subtle" 
+                  type="button" 
+                  title="Remover item"
+                  onclick="this.parentElement.remove()">
+              <span class="material-symbols-outlined fs-6 align-middle">delete</span>
+          </button>
+      </div>`;
+  };
+
+  // Adiciona uma nova linha
+  window.addConvenioItem = function(btn) {
+      const container = $(btn).siblings('.convenio-items-container');
+      const newHtml = buildConvenioItemRow(Date.now(), '', 'EM ANÁLISE'); // Usa timestamp como ID temporário se precisar
+      container.append(newHtml);
+      // Foca no novo input
+      container.find('.convenio-row:last input').focus();
+  };
+
+  // Mostra/Oculta input "Outro"
+  window.toggleConvenioOther = function(select) {
+      const $sel = $(select);
+      const $inp = $sel.siblings('.js-conv-other');
+      if ($sel.val() === 'Outro') {
+          $inp.removeClass('d-none').focus();
+      } else {
+          $inp.addClass('d-none');
+      }
+  };
+
+  // Atualiza cor do select ao mudar status
+  window.updateStatusColor = function(select) {
+      const val = select.value;
+      select.className = "form-select js-conv-item-status fw-bold"; // Reseta classes
+      if (val === 'APROVADO') select.classList.add('text-success');
+      else if (val === 'REPROVADO') select.classList.add('text-danger');
+      else select.classList.add('text-warning');
+  };
+
+  
+// =================================================================
+  // 6. LÓGICA DE AUTO-SAVE (MODERNA E MINIMALISTA)
+  // =================================================================
+  
+  let autoSaveTimer = null;
+  let isGlobalSaving = false; // <--- O SEMÁFORO DE SEGURANÇA
+  
+  const AUTO_SAVE_DELAY_TEXT = 2000; // Aumentei para 2s (mais seguro para digitação)
+  const AUTO_SAVE_DELAY_CLICK = 500; // 0.5s para cliques
+
+  // Função que AGENDA o salvamento (Auto-Save)
+  window.triggerAutoSave = function(delay) {
+      // Se já estiver salvando agora, não agenda outro em cima
+      if (isGlobalSaving) return;
+
+      // Mostra status visual "Pendente..."
+      updateAutoSaveUI('pending');
+
+      // Limpa timer anterior (Reinicia a contagem se o usuário continuar digitando)
+      if (autoSaveTimer) clearTimeout(autoSaveTimer);
+
+      // Agenda o disparo
+      autoSaveTimer = setTimeout(() => {
+          window.saveAllPatientsData(true); // true = Modo Silencioso
+      }, delay);
+  };
+
+  // Atualiza o visual do indicador (Mantido igual, mas garantindo que exista)
+  function updateAutoSaveUI(status) {
+      const container = $('#autoSaveStatus');
+      const text = $('#autoSaveText');
+      const spinner = container.find('.spinner-border');
+
+      container.removeClass('opacity-0');
+
+      if (status === 'pending') {
+          text.text('Alterações pendentes...');
+          text.addClass('text-warning').removeClass('text-muted text-success text-danger');
+          spinner.hide();
+      } 
+      else if (status === 'saving') {
+          text.text('Salvando...');
+          text.addClass('text-muted').removeClass('text-warning text-success text-danger');
+          spinner.show();
+      } 
+      else if (status === 'saved') {
+          text.text('Salvo'); // Texto curto
+          text.addClass('text-success').removeClass('text-warning text-muted text-danger');
+          spinner.hide();
+          setTimeout(() => {
+              // Só esconde se o status ainda for 'saved' (usuário não digitou de novo)
+              if(text.text() === 'Salvo') container.addClass('opacity-0');
+          }, 3000);
+      }
+      else if (status === 'error') {
+          text.text('Erro ao salvar');
+          text.addClass('text-danger').removeClass('text-warning text-muted text-success');
+          spinner.hide();
+      }
+  }
+
+  // LISTENERS DE EVENTOS (Atualizados com Dirty Tracking)
+  // Monitora cards, notas globais e stats do CC
+  const inputsSelector = '.surgery-card input, .surgery-card textarea, .surgery-card select, #generalNoteTextPatients, #dayNoteTextPatients, .js-cc-uti-geral, .js-cc-uti-ped, .js-cc-uti-cardio';
+
+  $(document).off('input change', inputsSelector);
+  $(document).on('input change', inputsSelector, function() {
+      $(this).addClass('is-dirty'); // Marca elemento como sujo
+      triggerAutoSave(AUTO_SAVE_DELAY_TEXT);
+  });
+
+  $(document).off('change', '.surgery-card input[type="checkbox"]');
+  $(document).on('change', '.surgery-card input[type="checkbox"]', function() {
+      $(this).addClass('is-dirty'); // Marca checkbox como sujo
+      triggerAutoSave(AUTO_SAVE_DELAY_CLICK);
+  });
+
+  // Listener para o Filtro de Engenharia Clínica
+  $(document).on('change', '.js-eng-filter', function() {
+      const filterVal = $(this).val();
+      
+      if (filterVal === 'all') {
+          $('.js-eng-card-filter').show();
+      } else if (filterVal === 'pending') {
+          $('.js-eng-card-filter').each(function() {
+              if ($(this).attr('data-eng-status') === 'pending') {
+                  $(this).show();
+              } else {
+                  $(this).hide();
+              }
+          });
+      }
+  });
+
+</script>

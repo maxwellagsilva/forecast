@@ -1,0 +1,50 @@
+<nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm mb-4">
+    <div class="container-fluid">
+        <h4 class="navbar-brand mb-0">Catálogo de Equipamentos</h4>
+    </div>
+</nav>
+
+<div class="card shadow">
+    <div class="card-body">
+
+                <div class="p-3 mb-4 border rounded bg-light">
+            <div class="row align-items-end">
+                <div class="col-md-4">
+                    <label for="equipTeamFilter" class="form-label fw-bold">Filtrar por Equipe</label>
+                    <select id="equipTeamFilter" class="form-select">
+                                            </select>
+                </div>
+                <div class="col-md-8 text-md-end mt-3 mt-md-0">
+                    <a id="openSheetLink1" href="#" target="_blank" class="btn btn-outline-secondary btn-sm">
+                        <span class="material-symbols-outlined" style="font-size: 1rem;">open_in_new</span>
+                        Abrir planilha
+                    </a>
+                </div>
+            </div>
+        </div>
+
+                <div class="d-flex justify-content-end align-items-center mb-3">
+            <div id="summaryEquip" class="text-muted fw-bold"></div>
+        </div>
+
+                <div id="equipResult" class="table-responsive">
+            <div class="text-center my-3">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Carregando...</span>
+                </div>
+            </div>
+        </div>
+
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-3 mt-4 border-top">
+            <button class="btn btn-primary" onclick="addEquipLine()">
+                <span class="material-symbols-outlined">add</span>
+                Adicionar Nova Linha
+            </button>
+            <button class="btn btn-success" onclick="saveEquip()">
+                <span class="material-symbols-outlined">save</span>
+                Salvar Alterações
+             </button>
+        </div>
+
+    </div>
+</div>

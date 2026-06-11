@@ -1,0 +1,121 @@
+<div id="ganttView" class="page-view">
+    <div class="container-fluid">
+        <!-- Cabeçalho -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="mb-1">📊 Gráfico de Gantt - Uso de Equipamentos</h2>
+                <p class="text-muted mb-0">Visualização cronológica do uso dos equipamentos ao longo do dia</p>
+            </div>
+            <div>
+                <button class="btn btn-outline-primary" onclick="loadGanttChart()">
+                    <span class="material-symbols-outlined" style="font-size: 18px; vertical-align: middle;">refresh</span>
+                    Atualizar
+                </button>
+            </div>
+        </div>
+
+        <!-- Filtros -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Data</label>
+                        <select id="ganttDateSelect" class="form-select" onchange="loadGanttChart()">
+                            <option value="">Carregando...</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Filtrar Equipamentos</label>
+                        <input type="text" id="ganttEquipmentFilter" class="form-control" placeholder="Digite para filtrar..." onkeyup="filterGanttEquipment()">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Mostrar Apenas</label>
+                        <select id="ganttStatusFilter" class="form-select" onchange="filterGanttByStatus()">
+                            <option value="all">Todos os Equipamentos</option>
+                            <option value="critical">Críticos</option>
+                            <option value="warning">Atenção</option>
+                            <option value="ok">OK</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Legenda -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body py-2">
+                <div class="d-flex align-items-center justify-content-center gap-4 flex-wrap">
+                    <div class="d-flex align-items-center gap-2">
+                        <div style="width: 20px; height: 20px; background: #198754; border-radius: 4px;"></div>
+                        <small>Dentro da Capacidade</small>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <div style="width: 20px; height: 20px; background: #ffc107; border-radius: 4px;"></div>
+                        <small>No Limite (100%)</small>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <div style="width: 20px; height: 20px; background: #dc3545; border-radius: 4px;"></div>
+                        <small>Acima da Capacidade</small>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <div style="width: 20px; height: 20px; background: #6c757d; border-radius: 4px;"></div>
+                        <small>Turnaround Time</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Placeholder de Carregamento -->
+        <div id="ganttPlaceholder" class="text-center py-5">
+            <span class="material-symbols-outlined" style="font-size: 64px; color: #ccc;">event_busy</span>
+            <p class="text-muted mt-3">Selecione uma data para visualizar o gráfico de Gantt</p>
+        </div>
+
+        <!-- Container do Gráfico -->
+        <div id="ganttChartContainer" style="display: none;">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-0">
+                    <div id="ganttChartContent" style="overflow-x: auto; overflow-y: auto; max-height: 800px;">
+                        <!-- Gráfico será renderizado aqui -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Estatísticas -->
+            <div class="row g-3 mt-3">
+                <div class="col-md-3">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body text-center">
+                            <h6 class="text-muted mb-2">Total de Equipamentos</h6>
+                            <h3 id="ganttStatsTotal" class="mb-0">0</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card border-0 shadow-sm bg-success-subtle">
+                        <div class="card-body text-center">
+                            <h6 class="text-muted mb-2">OK</h6>
+                            <h3 id="ganttStatsOk" class="mb-0 text-success">0</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card border-0 shadow-sm bg-warning-subtle">
+                        <div class="card-body text-center">
+                            <h6 class="text-muted mb-2">Atenção</h6>
+                            <h3 id="ganttStatsWarning" class="mb-0 text-warning">0</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card border-0 shadow-sm bg-danger-subtle">
+                        <div class="card-body text-center">
+                            <h6 class="text-muted mb-2">Críticos</h6>
+                            <h3 id="ganttStatsCritical" class="mb-0 text-danger">0</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

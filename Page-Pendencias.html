@@ -1,0 +1,62 @@
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+  <h1 class="h2">Pendências & Locações</h1>
+  <div class="btn-toolbar mb-2 mb-md-0">
+    <div class="input-group me-2">
+      <span class="input-group-text bg-light">Aba/Dia:</span>
+      <select class="form-select" id="pendenciasSheetSelect" style="max-width: 200px;">
+        <option value="" selected>Carregando...</option>
+      </select>
+    </div>
+    <button type="button" class="btn btn-sm btn-primary d-flex align-items-center gap-2" onclick="savePendenciasSheet()">
+      <span class="material-symbols-outlined" style="font-size: 1.1rem;">save</span>
+      Salvar Alterações
+    </button>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body p-0">
+    <div id="spreadsheet-container" style="overflow: auto; max-height: 75vh; position: relative;">
+      <div class="text-center p-5 text-muted">Selecione uma aba para carregar.</div>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* Estilo simples para simular planilha */
+  .sheet-table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 12px;
+    font-family: 'Consolas', 'Monaco', monospace;
+  }
+  .sheet-table th, .sheet-table td {
+    border: 1px solid #dcdcdc;
+    padding: 0;
+    min-width: 80px;
+  }
+  .sheet-table input {
+    width: 100%;
+    border: none;
+    padding: 4px 6px;
+    outline: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: inherit;
+  }
+  .sheet-table input:focus {
+    background: #e8f0fe;
+    box-shadow: inset 0 0 0 2px #1a73e8;
+  }
+  /* Linha de cabeçalho fixa */
+  .sheet-header {
+    background: #f8f9fa;
+    font-weight: bold;
+    text-align: center;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    border-bottom: 2px solid #ccc;
+  }
+</style>
+
