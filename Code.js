@@ -7061,19 +7061,20 @@ function updateSurgeryMetaBatch_(dateStr, updatesMap, namespace) {
 
     // 3. Grava na Planilha (Memória ou Nova Linha)
     if (rowIndex !== undefined) {
-      // Atualiza linha existente (colunas índices 3, 4, 5 -> D, E, F)
-      // Nota: getValues usa base 0, mas setValues/Range usa base 1?
-      // Aqui estamos atualizando a matriz `allData` se quiséssemos fazer batch write total,
-      // mas para segurança vamos gravar direto na célula aqui ou agrupar.
-      
-      // Vamos gravar direto para garantir (mas otimizado seria batch)
-      metaSheet.getRange(rowIndex + 1, 4).setValue(jsonStr); 
-      metaSheet.getRange(rowIndex + 1, 5).setValue(nowStr);
-      metaSheet.getRange(rowIndex + 1, 6).setValue(user);
+      // Atualiza linha existente na matriz allData em memória
+      allData[rowIndex][3] = jsonStr;
+      allData[rowIndex][4] = nowStr;
+      allData[rowIndex][5] = user;
+      changesMade = true;
     } else {
       // Cria nova linha
       newRows.push([dateStr, dKey, sId, jsonStr, nowStr, user, nowStr]);
     }
+  }
+
+  // 4. Grava em lote as atualizações se houverem alterações
+  if (changesMade) {
+    metaSheet.getRange(1, 1, allData.length, allData[0].length).setValues(allData);
   }
 
   if (newRows.length > 0) {
@@ -7488,7 +7489,7 @@ function savePatientsPageBatch(dateStr, payload, viewMode) {
     }
 
     var newRows = [];
-    var updates = []; // Lista de {row: x, col: y, val: z}
+    var changesMade = false;
 
     // === LISTA DE CHAVES COMPARTILHADAS (GLOBAL) ===
     var SHARED_KEYS = [
@@ -7544,11 +7545,11 @@ function savePatientsPageBatch(dateStr, payload, viewMode) {
              jsonToSave = item.data;
           }
           
-          // Agenda atualização da célula (Col 4 = JSON, Col 5 = UpdatedAt, Col 6 = User)
-          // rowIndex é base 0 do array, na planilha é +1. setValues usa base 1.
-          metaSheet.getRange(rowIndex + 1, 4).setValue(JSON.stringify(jsonToSave));
-          metaSheet.getRange(rowIndex + 1, 5).setValue(nowStr);
-          metaSheet.getRange(rowIndex + 1, 6).setValue(user);
+          // Atualiza na matriz em memória
+          allData[rowIndex][3] = JSON.stringify(jsonToSave);
+          allData[rowIndex][4] = nowStr;
+          allData[rowIndex][5] = user;
+          changesMade = true;
 
        } else {
           // Registro novo: Prepara linha para append
@@ -7580,6 +7581,11 @@ function savePatientsPageBatch(dateStr, payload, viewMode) {
           newRows.push([dateStr, dKey, item.id, JSON.stringify(jsonToSave), nowStr, user, nowStr]);
        }
     });
+
+    // Grava as atualizações de uma vez
+    if (changesMade) {
+       metaSheet.getRange(1, 1, allData.length, allData[0].length).setValues(allData);
+    }
 
     // Grava novos registros de uma vez
     if (newRows.length > 0) {
